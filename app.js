@@ -41,6 +41,7 @@ let storageAvailable = true;
 let records;
 try { const value = JSON.parse(localStorage.getItem(KEY) || 'null'); records = Array.isArray(value) && value.every(r => r.id && r.documents && r.assessments && r.result && r.history && r.versions && r.directions) ? value : seedData(); } catch { records = seedData(); }
 const state = { resultView: 'edit', printZoom: 80, printLanguage: 'ru', printGeneratedAt: null, tab: 'mine', actor: STAFF[0], version: 'current', search: '', level: 'all', assignee: 'all', today: false, reviewGroup: 'common', errors: [], savedAt: '', previewDocument: null };
+const collapsedPanels = new Map();
 const main = document.querySelector('main');
 const modal = document.querySelector('#modal');
 const toastNode = document.querySelector('#toast');
@@ -62,7 +63,17 @@ function isReadonly(item) { return state.version !== 'current' || item.status !=
 function disabled(item) { return isReadonly(item) ? 'disabled' : ''; }
 function statusTag(item) { return `<span class="tag ${item.status}">${STATUS[item.status]}</span>`; }
 function errorBox() { return state.errors.length ? `<div class="error-box" role="alert" tabindex="-1"><strong>Проверьте заполнение</strong><ul>${state.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''; }
-function showErrors(errors) { state.errors = errors; render(); requestAnimationFrame(() => document.querySelector('.error-box')?.focus()); }
+function showErrors(errors) {
+  state.errors = errors; render();
+  const item = currentItem();
+  if (item) {
+    for (const question of questions(viewItem(item))) {
+      if (errors.some(error => error.includes(`«${question.title}»`))) revealElement(document.querySelector(`[data-criterion="${question.id}"]`));
+    }
+    revealElement(document.getElementById('legal-result'));
+  }
+  requestAnimationFrame(() => document.querySelector('.error-box')?.focus());
+}
 function modalShell(title, body, footer = '', size = '') { modal.style.width = size; document.querySelector('#modal-content').innerHTML = `<div class="modal-head"><h2 id="modal-title">${esc(title)}</h2><button class="icon-btn" data-action="close-modal" aria-label="Закрыть">${icon('close')}</button></div><div class="modal-body">${body}</div>${footer ? `<div class="modal-footer">${footer}</div>` : ''}`; if (!modal.open) modal.showModal(); }
 function closeModal() { modal.close(); }
 function download(filename, content, type = 'text/plain;charset=utf-8') { const url = URL.createObjectURL(new Blob([content], { type })); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
@@ -72,6 +83,50 @@ function replaceRecord(item) { records[records.findIndex(record => record.id ===
 function viewItem(item) {
   const snapshot = state.version === 'current' ? null : item.versions[Number(state.version)];
   return snapshot ? { ...item, ...snapshot, status: snapshot.status || 'rework', iteration: snapshot.number } : item;
+}
+function collapsedForView() {
+  const item = currentItem();
+  const key = `${item?.id}|${state.version}|${item?.iteration}`;
+  if (!collapsedPanels.has(key)) collapsedPanels.set(key, new Set());
+  return collapsedPanels.get(key);
+}
+function setPanelOpen(panel, open) {
+  if (!panel?.dataset.collapseId) return;
+  const collapsed = collapsedForView();
+  if (open) collapsed.delete(panel.dataset.collapseId); else collapsed.add(panel.dataset.collapseId);
+  panel.classList.toggle('is-collapsed', !open);
+  const toggle = panel.querySelector(':scope > .collapse-heading [data-action="toggle-panel"]');
+  toggle?.setAttribute('aria-expanded', String(open));
+  if (toggle) toggle.title = open ? 'Свернуть блок' : 'Раскрыть блок';
+  const body = panel.querySelector(':scope > .collapse-body');
+  if (body) body.hidden = !open;
+}
+function revealElement(element) {
+  let panel = element?.closest('[data-collapse-id]');
+  while (panel) { setPanelOpen(panel, true); panel = panel.parentElement?.closest('[data-collapse-id]'); }
+}
+function prepareCollapsiblePanels() {
+  for (const panel of document.querySelectorAll('.conclusion-main > .document-panel, .conclusion-main .criterion')) {
+    if (panel.dataset.collapseId) continue;
+    const criterion = panel.classList.contains('criterion');
+    const header = panel.querySelector(criterion ? ':scope > .criterion-top' : ':scope > .section-top');
+    const heading = header?.querySelector(criterion ? 'h4' : 'h2');
+    if (!heading) continue;
+    const id = panel.id || `legal-criterion-${panel.dataset.criterion}`;
+    panel.id = id; panel.dataset.collapseId = id; panel.classList.add('is-collapsible'); header.classList.add('collapse-heading');
+    const body = document.createElement('div'); body.className = 'collapse-body'; body.id = `${id}-content`;
+    // Keep inputs mounted so hiding a block does not discard text or attached files.
+    if (criterion) {
+      const description = header.querySelector('.criterion-text > p');
+      if (description) { description.classList.add('criterion-description'); body.append(description); }
+    }
+    for (const child of [...panel.children]) if (child !== header) body.append(child);
+    const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'panel-toggle'; toggle.dataset.action = 'toggle-panel';
+    toggle.setAttribute('aria-controls', body.id);
+    const title = document.createElement('span'); title.textContent = heading.textContent; toggle.append(title);
+    heading.replaceChildren(toggle); panel.append(body);
+    setPanelOpen(panel, !collapsedForView().has(id));
+  }
 }
 function matches(item) {
   const row = queueRows(records, state.actor).find(row => row.key === `${item.bin}|${item.event}`);
@@ -167,6 +222,7 @@ function render() {
   if (route.view === 'review') { const item = records.find(i => i.id === route.id); if (item) renderDetail(item, route.tab); else main.innerHTML = '<div class="surface empty-state"><h1>Карточка не найдена</h1><p>Вернитесь в реестр и выберите экспертизу.</p><button class="btn" data-action="home">К реестру</button></div>'; }
   else if (route.view === 'object') { const object = objectCases(records).find(object => object.id === route.id || Object.values(object.stages).some(item => item.id === route.id)); if (object) renderObject(object); else main.innerHTML = '<div class="surface empty-state"><h1>Объект не найден</h1><button class="btn" data-action="home">К реестру</button></div>'; }
   else if (route.view === 'templates') renderTemplates(); else renderRegistry();
+  prepareCollapsiblePanels();
   renderActor();
   document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 }
@@ -259,12 +315,12 @@ document.addEventListener('click', async event => {
   const button = event.target.closest('button,[data-action],[data-scroll]'); if (!button || button.disabled) return;
   if (button.dataset.item) state.actionItem = button.dataset.item;
   const item = records.find(record => record.id === (button.dataset.item || (modal.contains(button) ? state.actionItem : null))) || currentItem();
-  if (button.dataset.scroll) { event.preventDefault(); document.getElementById(button.dataset.scroll)?.scrollIntoView({behavior:'smooth', block:'start'}); return; }
+  if (button.dataset.scroll) { event.preventDefault(); const target = document.getElementById(button.dataset.scroll); revealElement(target); target?.scrollIntoView({behavior:'smooth', block:'start'}); return; }
   if (button.dataset.tab) { state.tab = button.dataset.tab; render(); return; }
   if (button.dataset.open) { navigate(reviewUrl(records.find(i => i.id === button.dataset.open))); return; }
   if (button.dataset.group) { state.reviewGroup = button.dataset.group; state.errors = []; render(); return; }
   if (button.dataset.document) { documentPreview(item, button.dataset.document); return; }
-  if (button.dataset.editCriterion) { state.reviewGroup = questionGroups(item).find(g => g.questions.some(q => q.id === button.dataset.editCriterion)).id; state.resultView = 'edit'; navigate(reviewUrl(item, 'form')); requestAnimationFrame(() => document.querySelector(`[data-criterion="${button.dataset.editCriterion}"]`)?.scrollIntoView({block:'center'})); return; }
+  if (button.dataset.editCriterion) { state.reviewGroup = questionGroups(item).find(g => g.questions.some(q => q.id === button.dataset.editCriterion)).id; state.resultView = 'edit'; navigate(reviewUrl(item, 'form')); requestAnimationFrame(() => { const target = document.querySelector(`[data-criterion="${button.dataset.editCriterion}"]`); revealElement(target); target?.scrollIntoView({block:'center'}); }); return; }
   if (button.dataset.template) {
     const group = questionGroups({ directions: Object.keys(DIRECTIONS), level: 3 }).find(g => g.id === button.dataset.template);
     modalShell(group.title, '<p>Пример критериев для согласования с правовым подразделением.</p>' + group.questions.map(q => `<div class="help-step"><strong>${q.title}</strong><p>${q.text}</p></div>`).join(''), '<button class="btn" data-action="close-modal">Закрыть</button>'); return;
@@ -280,6 +336,7 @@ document.addEventListener('click', async event => {
     const f = item.result.attachments[Number(button.dataset.downloadAttachment)]; if (f) { const a = document.createElement('a'); a.href = f.data; a.download = f.name; a.click(); } return;
   }
   switch (button.dataset.action) {
+    case 'toggle-panel': { const panel = button.closest('[data-collapse-id]'); setPanelOpen(panel, button.getAttribute('aria-expanded') !== 'true'); break; }
     case 'menu': document.querySelector('#sidebar').classList.toggle('open'); break;
     case 'sidebar-collapse': { const sidebar = document.querySelector('#sidebar'); const collapsed = sidebar.classList.toggle('collapsed'); button.setAttribute('aria-expanded', String(!collapsed)); button.setAttribute('aria-label', collapsed ? 'Развернуть меню' : 'Свернуть меню'); button.querySelector('span').textContent = collapsed ? '›' : '‹'; break; }
     case 'home': state.version = 'current'; state.resultView = 'edit'; navigate('#/registry'); break;
@@ -381,7 +438,7 @@ document.addEventListener('change', async event => {
   if (el.id === 'assignee-filter') { state.assignee = el.value; render(); return; }
   if (el.id === 'due-filter') { state.today = el.checked; render(); return; }
   const item = currentItem(); if (!item || isReadonly(item)) return;
-  if (el.dataset.answer) { const old = item.assessments[el.dataset.answer] || {}; item.assessments[el.dataset.answer] = { ...old, answer: el.value }; state.errors = []; persist(); render(); }
+  if (el.dataset.answer) { const old = item.assessments[el.dataset.answer] || {}; item.assessments[el.dataset.answer] = { ...old, answer: el.value }; if (['issue', 'na'].includes(el.value)) revealElement(el); state.errors = []; persist(); render(); }
   else if (el.dataset.assess) { item.assessments[el.dataset.assess][el.dataset.field] = el.value; persist(); }
   else if (el.id === 'result-outcome') { item.result.outcome = el.value; persist(); }
   else if (el.id === 'result-files') {

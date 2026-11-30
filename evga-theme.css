@@ -518,3 +518,27 @@ dialog::backdrop { background: rgba(2, 41, 69, .38); backdrop-filter: none; }
 .print-form-status{flex:1;min-width:180px;font-size:14px;line-height:1.5}
 .print-form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-left:auto}
 @media(max-width:700px){.print-form-actions{width:100%;margin-left:0}.print-form-status{font-size:13px}}
+
+/* Сворачивание блоков формы по образцу ЭВГА */
+.conclusion-main .collapse-heading{min-width:0}
+.conclusion-main .collapse-heading>h2,.conclusion-main .collapse-heading>div:first-child{flex:1;min-width:0}
+.conclusion-main .collapse-heading h2,.conclusion-main .collapse-heading h4{margin:0;min-width:0}
+.conclusion-main .panel-toggle{display:flex;align-items:center;gap:12px;width:100%;min-height:32px;padding:0;border:0;background:none;color:inherit;text-align:left;font:inherit;font-family:Montserrat,Inter,sans-serif;font-weight:600;cursor:pointer}
+.conclusion-main .panel-toggle>span{min-width:0;overflow-wrap:anywhere}
+.conclusion-main .panel-toggle::before{content:"";width:3px;height:20px;flex:0 0 3px;border-radius:2px;background:var(--beige,#efa96b)}
+.conclusion-main .panel-toggle::after{content:"";width:8px;height:8px;flex:0 0 8px;margin-left:auto;margin-right:3px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .16s ease}
+.conclusion-main .is-collapsed>.collapse-heading .panel-toggle::after{transform:rotate(-45deg)}
+.conclusion-main .panel-toggle:hover{color:var(--blue)}
+.conclusion-main .panel-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:4px;border-radius:3px}
+.conclusion-main .collapse-body[hidden]{display:none!important}
+.conclusion-main .document-panel.is-collapsed>.collapse-heading{margin-bottom:0;padding-bottom:0;border-bottom:0}
+.conclusion-main .document-panel.is-collapsed>.collapse-heading>div>p{display:none}
+.conclusion-main .criterion-description{margin:0;padding:0 16px 16px;color:var(--muted);font-size:13px;line-height:22px}
+.conclusion-main .criterion .panel-toggle{font-size:14px;line-height:22px}
+@media(max-width:700px){.conclusion-main .panel-toggle{gap:10px}.conclusion-main .criterion-description{padding:0 14px 14px}}
+
+@media(max-width:700px){
+ .conclusion-main .document-panel>.collapse-heading{flex-direction:column;align-items:stretch;gap:12px}
+ .conclusion-main .document-panel>.collapse-heading>h2,.conclusion-main .document-panel>.collapse-heading>div:first-child{flex:none;width:100%}
+ .conclusion-main .document-panel>.collapse-heading>.btn{align-self:flex-start}
+}
