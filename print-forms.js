@@ -1,4 +1,4 @@
-import { STATUS, ANSWERS, OUTCOMES, questionGroups, progress, findings } from './core.js?v=vga-1';
+import { STATUS, ANSWERS, OUTCOMES, questionGroups, progress, findings } from './core.js?v=bilingual-1';
 
 const clean = value => String(value ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/\r\n?/g, '\n');
 const valueOr = (value, fallback = 'Не указано') => clean(value).trim() || fallback;
@@ -12,7 +12,12 @@ export function conclusionModel(item, generatedAt = new Date().toISOString()) {
   const paragraph = (text, options = {}) => blocks.push({ type: 'paragraph', text: clean(text), ...options });
   const heading = text => blocks.push({ type: 'heading', text });
   const field = (label, value) => blocks.push({ type: 'field', label, text: valueOr(value) });
-  const table = (columns, rows, widths) => blocks.push({ type: 'table', columns, rows: rows.map(row => row.map(clean)), widths });
+  const table = (columns, rows, widths, options = {}) => blocks.push({ ...options, type: 'table', columns, rows: rows.map(row => row.map(clean)), widths });
+
+  const bilingual = (label, ru, kz) => {
+    paragraph(label, { bold: true, keepNext: true });
+    table(['Қазақша', 'На русском'], [[valueOr(kz, 'Толтырылмаған'), valueOr(ru, 'Не заполнено')]], [4844, 4844], { allowSplit: true });
+  };
 
   paragraph(completed ? 'Результат юридической экспертизы' : 'Проект', { align: 'right', size: 11 });
   paragraph('Юридическое заключение', { style: 'Title', align: 'center' });
@@ -30,7 +35,7 @@ export function conclusionModel(item, generatedAt = new Date().toISOString()) {
 
   heading('Общий вывод');
   field('Результат', OUTCOMES[item.result.outcome] || 'Общий вывод не выбран');
-  paragraph(valueOr(item.result.text, 'Обоснование общего вывода не заполнено.'));
+  bilingual('Обоснование общего вывода', item.result.text, item.result.textKz);
 
   heading('Рассмотренные документы');
   table(['Документ', 'Номер', 'Дата', 'Версия'], item.documents.map(doc => [doc.title, doc.number, formatDate(doc.date), String(doc.version)]), [3900, 3100, 1580, 1108]);
@@ -42,7 +47,7 @@ export function conclusionModel(item, generatedAt = new Date().toISOString()) {
     table(['Критерий', 'Оценка'], group.questions.map(question => [question.title, ANSWERS[item.assessments[question.id]?.answer] || ANSWERS.pending]), [6880, 2808]);
     for (const question of group.questions) {
       const assessment = item.assessments[question.id];
-      if (assessment?.answer === 'na') field(`Неприменимость критерия «${question.title}»`, valueOr(assessment.comment, 'Причина не заполнена'));
+      if (assessment?.answer === 'na') bilingual(`Неприменимость критерия «${question.title}»`, assessment.comment, assessment.commentKz);
     }
   }
 
@@ -50,14 +55,11 @@ export function conclusionModel(item, generatedAt = new Date().toISOString()) {
   const items = findings(item);
   if (!items.length) paragraph(p.reviewed === p.total ? 'Замечания по рассмотренным критериям не зафиксированы.' : 'На текущем этапе замечания не зафиксированы. Правовая оценка не завершена.');
   items.forEach((finding, index) => {
-    const doc = item.documents.find(d => d.id === finding.documentId);
     paragraph(`Замечание ${index + 1}  ${finding.title}`, { bold: true, keepNext: true });
-    field('Документ', doc ? `${doc.title}, № ${doc.number}, версия ${doc.version}` : 'Документ не выбран');
-    field('Пункт или раздел', finding.point);
-    field('Замечание юриста', valueOr(finding.comment, 'Замечание не заполнено'));
-    field('Норма НПА', valueOr(finding.npa, 'Норма не указана'));
-    field('Рекомендуемое исправление', valueOr(finding.recommendation, 'Рекомендация не заполнена'));
-    if (finding.auditorReply) field('Ответ аудитора', finding.auditorReply);
+    bilingual('Замечание юриста', finding.comment, finding.commentKz);
+    bilingual('Норма НПА', finding.npa, finding.npaKz);
+    bilingual('Рекомендуемое исправление', finding.recommendation, finding.recommendationKz);
+    if (finding.auditorReply || finding.auditorReplyKz) bilingual('Ответ аудитора', finding.auditorReply, finding.auditorReplyKz);
   });
 
   if (item.result.attachments?.length) {
@@ -78,7 +80,7 @@ export function conclusionHtml(model) {
     if (block.type === 'field') return `<p><strong>${escapeHtml(block.label)}:</strong> ${escapeHtml(block.text).replaceAll('\n', '<br>')}</p>`;
     if (block.type === 'table') {
       const total = block.widths.reduce((sum, width) => sum + width, 0);
-      return `<table><colgroup>${block.widths.map(width => `<col style="width:${width / total * 100}%">`).join('')}</colgroup><thead><tr>${block.columns.map(name => `<th scope="col">${escapeHtml(name)}</th>`).join('')}</tr></thead><tbody>${block.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell).replaceAll('\n', '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      return `<table${block.allowSplit ? ' class="bilingual-print"' : ''}><colgroup>${block.widths.map(width => `<col style="width:${width / total * 100}%">`).join('')}</colgroup><thead><tr>${block.columns.map(name => `<th scope="col">${escapeHtml(name)}</th>`).join('')}</tr></thead><tbody>${block.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell).replaceAll('\n', '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     }
     const tag = block.style === 'Title' ? 'h1' : 'p';
     return `<${tag}${block.align ? ` style="text-align:${block.align}"` : ''}>${block.bold ? '<strong>' : ''}${escapeHtml(block.text).replaceAll('\n', '<br>')}${block.bold ? '</strong>' : ''}</${tag}>`;
@@ -95,7 +97,7 @@ export const PRINT_DOCUMENT_CSS = `
 .legal-document table{width:100%;table-layout:fixed;border-collapse:collapse;margin:8pt 0 12pt;font-size:11pt;line-height:1.15}
 .legal-document th,.legal-document td{border:1px solid #d9d9d9;padding:6pt;vertical-align:middle;text-align:left;overflow-wrap:anywhere}
 .legal-document th{background:#f2f2f2;color:#000;font-weight:bold}
-.legal-document thead{display:table-header-group}.legal-document tr{break-inside:avoid}
+.legal-document thead{display:table-header-group}.legal-document tr{break-inside:avoid}.legal-document .bilingual-print tr{break-inside:auto}
 @media print{body{margin:0}.legal-document{width:auto!important;min-height:0!important;padding:0!important;margin:0!important;box-shadow:none!important;zoom:1!important}}
 `;
 
@@ -127,7 +129,7 @@ export async function conclusionWord(model) {
         width: { size: 9688, type: WidthType.DXA }, columnWidths: block.widths, layout: TableLayoutType.FIXED,
         borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
         rows: [block.columns, ...block.rows].map((row, rowIndex) => new TableRow({
-          tableHeader: rowIndex === 0, cantSplit: true,
+          tableHeader: rowIndex === 0, cantSplit: !block.allowSplit,
           children: row.map((text, index) => new TableCell({
             width: { size: block.widths[index], type: WidthType.DXA },
             verticalAlign: VerticalAlign.CENTER, margins: { top: 110, bottom: 110, left: 120, right: 120 },
@@ -153,4 +155,15 @@ export async function conclusionWord(model) {
     sections: [{ properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1134, right: 1134, bottom: 1134, left: 1418 } } }, children }]
   });
   return Packer.toBlob(document);
+}
+
+export function remarksText(item) {
+  const lines = ['SAQ · ДЕМОНСТРАЦИОННЫЕ ДАННЫЕ', 'Замечания по результатам правовой оценки', item.id, item.name, `БИН: ${item.bin}`, `Аудиторское мероприятие: ${item.event}`];
+  for (const [index, finding] of findings(item).entries()) {
+    lines.push('', `${index + 1}. ${finding.title}`);
+    for (const [field, label] of [['comment', 'Замечание юриста'], ['npa', 'Норма НПА'], ['recommendation', 'Рекомендуемое исправление']]) {
+      lines.push(label, `Қазақша: ${valueOr(finding[field + 'Kz'], 'Толтырылмаған')}`, `На русском: ${valueOr(finding[field], 'Не заполнено')}`);
+    }
+  }
+  return lines.join('\n');
 }

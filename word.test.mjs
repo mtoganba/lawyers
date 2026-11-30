@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { seedData } from './core.js';
-import { conclusionModel, conclusionHtml, conclusionWord, conclusionFilename } from './print-forms.js';
+import { conclusionModel, conclusionHtml, conclusionWord, conclusionFilename, remarksText } from './print-forms.js';
 
 function zipEntry(bytes, filename) {
   const buffer = Buffer.from(bytes);
@@ -29,21 +29,37 @@ function zipEntry(bytes, filename) {
   throw new Error(`Missing ZIP entry: ${filename}`);
 }
 
-test('предпросмотр и DOCX содержат общий вывод и замечание к нужному документу', async () => {
+test('предпросмотр, DOCX и TXT сохраняют оба языка без удалённых полей документа и пункта', async () => {
   const item = seedData().find(record => record.status === 'rework');
   item.result.outcome = 'remarks';
   item.result.text = 'Вывод юриста по представленным документам.';
+  item.result.textKz = 'Ұсынылған материалдар бойынша заңгердің қорытындысы.';
+  item.assessments.edition.commentKz = 'Норманың редакциясын нақтылау қажет.';
+  item.assessments.edition.npaKz = 'Қолданылатын НҚА редакциясы.';
+  item.assessments.edition.recommendationKz = 'Құқықтық негіздемені нақтылау.';
+  item.assessments.edition.point = 'HIDDEN-LEGACY-POINT';
+  item.assessments.edition.documentId = 'HIDDEN-LEGACY-DOCUMENT';
   item.assessments.edition.npa = 'Норма <пример> & пункт 4';
   const model = conclusionModel(item, '2026-11-27T14:00:00+05:00');
   const html = conclusionHtml(model);
   assert.ok(html.includes('Вывод юриста по представленным документам.'));
   assert.ok(html.includes('Норма &lt;пример&gt; &amp; пункт 4'));
+  assert.ok(html.includes(item.result.textKz));
+  assert.ok(html.includes(item.assessments.edition.commentKz));
+  assert.ok(!html.includes('HIDDEN-LEGACY-POINT'));
+  assert.ok(!html.includes('Документ не выбран'));
+  const txt = remarksText(item);
+  assert.ok(txt.includes(item.assessments.edition.commentKz));
+  assert.ok(txt.includes(item.assessments.edition.npa));
+  assert.ok(!txt.includes('HIDDEN-LEGACY'));
+  assert.equal(item.assessments.edition.point, 'HIDDEN-LEGACY-POINT');
   const blob = await conclusionWord(model);
   const bytes = new Uint8Array(await blob.arrayBuffer());
   assert.deepEqual([...bytes.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04]);
   const xml = zipEntry(bytes, 'word/document.xml');
   assert.ok(zipEntry(bytes, '[Content_Types].xml').includes('wordprocessingml.document.main+xml'));
-  for (const text of [item.name, item.event, 'Вывод юриста по представленным документам.', item.documents[0].number, 'Норма &lt;пример&gt; &amp; пункт 4']) assert.ok(xml.includes(text), text);
+  for (const text of [item.name, item.event, item.result.textKz, item.assessments.edition.commentKz, 'Вывод юриста по представленным документам.', item.documents[0].number, 'Норма &lt;пример&gt; &amp; пункт 4']) assert.ok(xml.includes(text), text);
+  assert.ok(!xml.includes('HIDDEN-LEGACY'));
   assert.match(conclusionFilename(model), /\.docx$/);
 });
 

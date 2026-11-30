@@ -488,3 +488,23 @@ dialog::backdrop { background: rgba(2, 41, 69, .38); backdrop-filter: none; }
   .quality-filter-summary > span:first-child { flex: 1 1 100%; }
   .quality-filter-summary > span:last-child { margin-left: auto; }
 }
+/* Paired language entry follows the EVGA «Қазақша / На русском» form. */
+.bilingual-field { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.bilingual-field:last-child { margin-bottom: 0; }
+.bilingual-field > legend { width: 100%; margin: 0 0 10px; padding: 0; color: var(--text); font: 400 14px/22px Inter, Arial, sans-serif; }
+.bilingual-inputs, .bilingual-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; border: 1px solid #dce4eb; border-radius: 8px; overflow: hidden; background: #fff; }
+.bilingual-inputs > .field { min-width: 0; margin: 0; padding: 16px 18px; gap: 10px; }
+.bilingual-inputs > .field + .field, .bilingual-columns > div + div { border-inline-start: 1px solid #e4eaf0; }
+.bilingual-inputs > .field > span, .bilingual-columns > div > span { color: #627993; font-size: 13px; font-weight: 500; line-height: 20px; }
+.bilingual-inputs textarea { min-height: 126px; height: auto; max-height: 60vh; padding: 8px 12px; border-color: #d4deea; border-radius: 7px; line-height: 22px; resize: vertical; }
+.bilingual-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 18px; }
+.bilingual-value { min-width: 0; margin: 16px 0; }
+.bilingual-value > h4 { margin: 0 0 9px; color: var(--text); font: 500 14px/22px Inter, Arial, sans-serif !important; }
+.bilingual-columns > div { min-width: 0; padding: 14px 16px; }
+.bilingual-columns > div > p { margin: 8px 0 0; font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.version-card .bilingual-value { margin-top: 15px; }
+@media (max-width:700px) {
+  .bilingual-inputs, .bilingual-columns { grid-template-columns: minmax(0,1fr); }
+  .bilingual-inputs > .field + .field, .bilingual-columns > div + div { border-inline-start: 0; border-top: 1px solid #e4eaf0; }
+  .bilingual-inputs > .field { padding: 14px; }
+}

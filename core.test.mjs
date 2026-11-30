@@ -27,21 +27,40 @@ test('неприменимый критерий требует пояснени�
 
 test('замечание не позволяет автоматически оформить вывод без замечаний', () => {
   const item = reviewedItem();
-  item.assessments.edition = { answer: 'issue', documentId: 'report', point: '4', comment: 'Требуется уточнить редакцию нормы.', npa: 'НПА, статья, пункт.', recommendation: 'Уточнить правовую ссылку.' };
+  item.assessments.edition = { answer: 'issue', comment: 'Требуется уточнить редакцию нормы.', npa: 'НПА, статья, пункт.', recommendation: 'Уточнить правовую ссылку.' };
   assert.throws(() => finishReview(item), /выберите вывод «С замечаниями»/);
   item.result.outcome = 'remarks';
   assert.equal(finishReview(item).status, 'completed');
 });
 
-test('замечание ссылается на документ из проверяемого комплекта', () => {
+test('замечание не требует выбора документа и пункта', () => {
   const item = reviewedItem();
   item.result.outcome = 'remarks';
-  item.assessments.edition = { answer: 'issue', documentId: 'unknown-document', point: '4', comment: 'Замечание.', npa: 'Норма.', recommendation: 'Исправление.' };
-  assert.ok(completionErrors(item).some(message => /Заполните документ/.test(message)));
+  item.assessments.edition = { answer: 'issue', comment: 'Замечание.', npa: 'Норма.', recommendation: 'Исправление.' };
+  assert.deepEqual(completionErrors(item), []);
+  assert.equal(finishReview(item).status, 'completed');
+});
+
+test('замечания и общий вывод принимают казахский текст без обязательного русского перевода', () => {
+  const item = reviewedItem();
+  item.result = { outcome: 'remarks', text: '', textKz: 'Құқықтық негіздемені нақтылау қажет.', attachments: [] };
+  item.assessments.edition = { answer: 'issue', commentKz: 'Норманың редакциясы көрсетілмеген.', npaKz: 'Қолданылатын НҚА.', recommendationKz: 'Норманың редакциясын нақтылау.' };
+  assert.deepEqual(completionErrors(item), []);
+  assert.equal(finishReview(item).result.textKz, item.result.textKz);
+  item.assessments.edition.npaKz = '  ';
+  assert.ok(completionErrors(item).some(message => /норму НПА/.test(message)));
+});
+
+test('причина неприменимости может быть заполнена на казахском', () => {
+  const item = reviewedItem();
+  item.assessments.evidence = { answer: 'na', commentKz: 'Бұл материалдарға қолданылмайды.' };
+  assert.deepEqual(completionErrors(item), []);
 });
 
 test('повторная передача сохраняет прежние замечания и версии без перезаписи', () => {
   const original = seedData().find(i => i.status === 'rework');
+  original.assessments.edition.commentKz = 'Бұрынғы ескерту.';
+  original.result.textKz = 'Бұрынғы қорытынды.';
   const next = resubmit(original, '2026-11-27T13:00:00+05:00');
   assert.equal(next.iteration, 2);
   assert.equal(next.documents[0].version, 2);
@@ -49,6 +68,9 @@ test('повторная передача сохраняет прежние за
   assert.deepEqual(next.versions[0].directions, original.directions);
   assert.equal(next.versions[0].assessments.edition.comment, original.assessments.edition.comment);
   assert.deepEqual(next.assessments, {});
+  assert.equal(next.versions[0].assessments.edition.commentKz, 'Бұрынғы ескерту.');
+  assert.equal(next.versions[0].result.textKz, 'Бұрынғы қорытынды.');
+  assert.equal(next.result.textKz, '');
   next.versions[0].assessments.edition.comment = 'Изменённая копия';
   assert.notEqual(original.assessments.edition.comment, 'Изменённая копия');
   assert.equal(original.status, 'rework');

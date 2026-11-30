@@ -46,6 +46,9 @@ export function progress(item) {
 export function findings(item) {
   return questions(item).filter(q => item.assessments[q.id]?.answer === 'issue').map(q => ({ ...q, ...item.assessments[q.id] }));
 }
+export function hasBilingualText(source, field) {
+  return [source?.[field], source?.[`${field}Kz`]].some(value => typeof value === 'string' && value.trim());
+}
 export function assessmentErrors(item) {
   const errors = [];
   for (const q of questions(item)) {
@@ -53,9 +56,9 @@ export function assessmentErrors(item) {
     if (!a || !a.answer || a.answer === 'pending') { errors.push(`Не проверен критерий «${q.title}».`); continue; }
     if (!['yes', 'issue', 'na'].includes(a.answer)) { errors.push(`Выберите ответ для критерия «${q.title}».`); continue; }
     if (a.answer === 'issue') {
-      if (!a.comment?.trim() || !a.npa?.trim() || !a.recommendation?.trim() || !a.point?.trim() || !item.documents.some(d => d.id === a.documentId)) errors.push(`Заполните документ, пункт, замечание, норму НПА и рекомендацию: «${q.title}».`);
+      if (!['comment', 'npa', 'recommendation'].every(field => hasBilingualText(a, field))) errors.push(`Заполните замечание, норму НПА и рекомендуемое исправление хотя бы на одном языке: «${q.title}».`);
     }
-    if (a.answer === 'na' && !a.comment?.trim()) errors.push(`Укажите причину неприменимости: «${q.title}».`);
+    if (a.answer === 'na' && !hasBilingualText(a, 'comment')) errors.push(`Укажите причину неприменимости хотя бы на одном языке: «${q.title}».`);
   }
   return errors;
 }
@@ -63,7 +66,7 @@ export function completionErrors(item) {
   const errors = assessmentErrors(item);
   if (!item.assigned) errors.unshift('Назначьте исполнителя экспертизы.');
   if (!OUTCOMES[item.result.outcome]) errors.push('Выберите общий вывод.');
-  if (!item.result.text?.trim()) errors.push('Заполните обоснование общего вывода.');
+  if (!hasBilingualText(item.result, 'text')) errors.push('Заполните обоснование общего вывода хотя бы на одном языке.');
   if (findings(item).length && ['clear', 'revised'].includes(item.result.outcome)) errors.push('В проверочном листе есть замечания. Устраните их или выберите вывод «С замечаниями».');
   return errors;
 }
@@ -81,7 +84,7 @@ export function resubmit(item, now = new Date().toISOString()) {
   next.versions.unshift({ number: item.iteration, time: now, status: item.status, assigned: item.assigned, head: item.head, conclusionDate: item.conclusionDate, directions: structuredClone(item.directions), documents: structuredClone(item.documents), assessments: structuredClone(item.assessments), result: structuredClone(item.result) });
   next.iteration += 1;
   next.documents = next.documents.map(d => ({ ...d, version: d.version + 1, date: now.slice(0, 10) }));
-  next.assessments = {}; next.result = { outcome: '', text: '', attachments: [] };
+  next.assessments = {}; next.result = { outcome: '', text: '', textKz: '', attachments: [] };
   next.status = 'work'; next.conclusionCreated = true;
   next.history.unshift({ time: now, action: 'Получен исправленный комплект', detail: `Повторная проверка · передача ${next.iteration}`, author: 'Аудитор · демонстрация' });
   return next;
@@ -98,10 +101,10 @@ export function seedData() {
   return rows.map(([num, level, status, name, bin, event, received, due, assigned, dirs]) => {
     const id = `ЮЭ-2026-${num}`;
     const specs = level === 2 ? [['report', 'Аудиторский отчёт', `АО-${event}`, 'Основной документ'], ['register', 'Реестр нарушений', `РН-${event}`, 'Приложение'], ['proof', 'Аудиторские доказательства', `${event}/02`, 'Подтверждающие материалы']] : [['conclusion', 'Аудиторское заключение', `АЗ-${event}`, 'Основной документ'], ['instruction', 'Предписание на устранение нарушений', `П-${event}`, 'Итоговый документ'], ['summary', 'Сводный реестр нарушений', `СР-${event}`, 'Приложение']];
-    const item = { id, level, status, name, bin, event, received, due, assigned, directions: dirs, iteration: 1, auditor: 'Жукенов Каримжан Амангельдыевич', assessments: {}, result: { outcome: '', text: '', attachments: [] }, documents: specs.map(([docId, title, number, kind]) => ({ id: docId, title, number, kind, version: 1, date: received })), history: [{ time: `${received}T09:00:00+05:00`, action: 'Комплект поступил на юридическую экспертизу', detail: `Основных документов: ${specs.length}`, author: 'ВГА · демонстрация' }], versions: [] };
+    const item = { id, level, status, name, bin, event, received, due, assigned, directions: dirs, iteration: 1, auditor: 'Жукенов Каримжан Амангельдыевич', assessments: {}, result: { outcome: '', text: '', textKz: '', attachments: [] }, documents: specs.map(([docId, title, number, kind]) => ({ id: docId, title, number, kind, version: 1, date: received })), history: [{ time: `${received}T09:00:00+05:00`, action: 'Комплект поступил на юридическую экспертизу', detail: `Основных документов: ${specs.length}`, author: 'ВГА · демонстрация' }], versions: [] };
     if (status !== 'new') item.history.unshift({ time: `${received}T10:15:00+05:00`, action: 'Назначен исполнитель', detail: assigned, author: 'Руководитель правового подразделения' });
     if (status === 'rework') {
-      item.assessments.edition = { answer: 'issue', documentId: 'report', point: '4', comment: 'В тексте приведена ссылка без указания редакции нормы на дату события. Требуется уточнить правовое обоснование.', npa: 'Применимый НПА: уточнить редакцию и конкретный пункт.', recommendation: 'Уточнить реквизиты и редакцию нормы, проверить правовое обоснование вывода.', auditorReply: 'Ссылка уточняется. Исправленный комплект будет направлен повторно.' };
+      item.assessments.edition = { answer: 'issue', comment: 'В тексте приведена ссылка без указания редакции нормы на дату события. Требуется уточнить правовое обоснование.', npa: 'Применимый НПА: уточнить редакцию и конкретный пункт.', recommendation: 'Уточнить реквизиты и редакцию нормы, проверить правовое обоснование вывода.', auditorReply: 'Ссылка уточняется. Исправленный комплект будет направлен повторно.' };
       item.history.unshift({ time: '2026-11-26T12:30:00+05:00', action: 'Направлены замечания аудитору', detail: 'Требуется уточнить правовое обоснование по пункту 4.', author: assigned });
     }
     if (status === 'completed') {

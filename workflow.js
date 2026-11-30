@@ -1,4 +1,4 @@
-import { STAFF, progress, completionErrors, seedData } from './core.js?v=vga-1';
+import { STAFF, progress, completionErrors, seedData } from './core.js?v=bilingual-1';
 
 export const DEFAULT_HEAD = 'Ахметова Алия Маратовна';
 export const ACTORS = [
@@ -11,7 +11,7 @@ export const QUEUE_TABS = {
   auditor: { title: 'Ожидаем аудитора', description: 'Материалы готовятся, ожидают передачи на юридическую экспертизу или исправления замечаний.', emptyTitle: 'Нет объектов, ожидающих аудитора', emptyText: 'Здесь появятся объекты, по которым аудитор готовит материалы или исправляет замечания.' },
   all: { title: 'Все объекты', description: 'Текущий шаг по каждому объекту. Юридическая экспертиза 2 и 3 доступны внутри объекта.', emptyTitle: 'Объекты не найдены', emptyText: 'Объекты появятся после поступления аудиторских мероприятий.' }
 };
-export const hasConclusion = item => Boolean(item && (item.conclusionCreated ?? (Object.keys(item.assessments).length || item.result.outcome || item.result.text || ['completed', 'rework', 'review'].includes(item.status))));
+export const hasConclusion = item => Boolean(item && (item.conclusionCreated ?? (Object.keys(item.assessments).length || item.result.outcome || item.result.text || item.result.textKz || ['completed', 'rework', 'review'].includes(item.status))));
 export const headOf = item => item?.head || DEFAULT_HEAD;
 export const objectKey = item => `${String(item.bin || '').trim()}|${String(item.event || '').trim()}`;
 
@@ -62,7 +62,7 @@ export function newPacket(records, values, now = new Date().toISOString()) {
   const template = structuredClone(seedData().find(item => item.level === level));
   const num = Math.max(12, ...records.map(item => Number(item.id.split('-').at(-1))).filter(Number.isFinite)) + 1;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Oral' }).format(new Date(now));
-  Object.assign(template, { id: `ЮЭ-2026-${String(num).padStart(4, '0')}`, name: values.name.trim(), bin: values.bin, event: values.event.trim(), purpose: values.purpose || '', head: values.head || DEFAULT_HEAD, level, status: 'new', assigned: '', received: today, due: '', directions: [], assessments: {}, result: { outcome: '', text: '', attachments: [] }, versions: [], iteration: 1, conclusionCreated: false, history: [{ time: now, action: 'Комплект поступил на юридическую экспертизу', detail: `Юридическая экспертиза ${level} · демонстрация передачи из ВГА`, author: 'ВГА · демонстрация' }] });
+  Object.assign(template, { id: `ЮЭ-2026-${String(num).padStart(4, '0')}`, name: values.name.trim(), bin: values.bin, event: values.event.trim(), purpose: values.purpose || '', head: values.head || DEFAULT_HEAD, level, status: 'new', assigned: '', received: today, due: '', directions: [], assessments: {}, result: { outcome: '', text: '', textKz: '', attachments: [] }, versions: [], iteration: 1, conclusionCreated: false, history: [{ time: now, action: 'Комплект поступил на юридическую экспертизу', detail: `Юридическая экспертиза ${level} · демонстрация передачи из ВГА`, author: 'ВГА · демонстрация' }] });
   template.documents = template.documents.map(doc => ({ ...doc, number: doc.number.replace(/30101-26-[^\s]+/, template.event), date: today, version: 1 }));
   delete template.completedAt;
   return template;
