@@ -162,7 +162,12 @@ function renderDocuments(item) {
 }
 function renderAssessment(item) {
   const groups = questionGroups(item); const p = progress(item);
-  return `<div class="section-top"><div><h2>Правовая оценка</h2><p>Проверено ${p.reviewed} из ${p.total} критериев · замечаний: ${p.issues}</p></div><button class="btn small" data-action="directions" ${disabled(item)}>Направления проверки</button></div>${groups.map(group => `<section class="legal-check-group"><h3>${group.title}</h3>${group.questions.map(question => renderCriterion(item, question)).join('')}</section>`).join('')}<div class="info-note">${icon('info')}Дополнительные направления выбирает юрист по материалам дела. Критерии — рабочие примеры.</div>`;
+  const lists = groups.map(group => {
+    const reviewed = group.questions.filter(question => { const answer = item.assessments[question.id]?.answer; return answer && answer !== 'pending'; }).length;
+    const titleId = `legal-checklist-${group.id}-title`;
+    return `<section class="legal-check-group" aria-labelledby="${esc(titleId)}"><header class="legal-check-group-head"><span class="legal-check-group-icon">${icon('checklist')}</span><div class="legal-check-group-caption"><span>Проверочный лист</span><h3 id="${esc(titleId)}">${esc(group.title)}</h3></div><span class="legal-check-group-progress">Проверено <strong>${reviewed} из ${group.questions.length}</strong></span></header><div class="legal-check-group-body">${group.questions.map(question => renderCriterion(item, question)).join('')}</div></section>`;
+  }).join('');
+  return `<div class="section-top"><div><h2>Правовая оценка</h2><p>Проверено ${p.reviewed} из ${p.total} критериев · замечаний: ${p.issues}</p></div><button class="btn small" data-action="directions" ${disabled(item)}>Направления проверки</button></div>${lists}<div class="info-note">${icon('info')}Дополнительные направления выбирает юрист по материалам дела. Критерии — рабочие примеры.</div>`;
 }
 function conclusionActions(item) {
   if (state.version !== 'current') return '<span class="subtext">Предыдущая передача · только просмотр</span>';
