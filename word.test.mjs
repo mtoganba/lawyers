@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
-import { seedData } from './core.js';
-import { conclusionModel, conclusionHtml, conclusionWord, conclusionFilename, remarksText } from './print-forms.js';
+import { seedData, questionGroups } from './core.js';
+import { conclusionModel, conclusionHtml, conclusionWord, conclusionFilename, conclusionPrintHtml, remarksText } from './print-forms.js';
 
 function zipEntry(bytes, filename) {
   const buffer = Buffer.from(bytes);
@@ -29,47 +29,97 @@ function zipEntry(bytes, filename) {
   throw new Error(`Missing ZIP entry: ${filename}`);
 }
 
-test('предпросмотр, DOCX и TXT сохраняют оба языка без удалённых полей документа и пункта', async () => {
+function bilingualItem() {
   const item = seedData().find(record => record.status === 'rework');
   item.result.outcome = 'remarks';
   item.result.text = 'Вывод юриста по представленным документам.';
   item.result.textKz = 'Ұсынылған материалдар бойынша заңгердің қорытындысы.';
   item.assessments.edition.commentKz = 'Норманың редакциясын нақтылау қажет.';
-  item.assessments.edition.npaKz = 'Қолданылатын НҚА редакциясы.';
+  item.assessments.edition.npaKz = 'Қолданылатын НҚА <редакциясы> & 4-тармақ.';
   item.assessments.edition.recommendationKz = 'Құқықтық негіздемені нақтылау.';
   item.assessments.edition.point = 'HIDDEN-LEGACY-POINT';
   item.assessments.edition.documentId = 'HIDDEN-LEGACY-DOCUMENT';
   item.assessments.edition.npa = 'Норма <пример> & пункт 4';
-  const model = conclusionModel(item, '2026-11-27T14:00:00+05:00');
-  const html = conclusionHtml(model);
-  assert.ok(html.includes('Вывод юриста по представленным документам.'));
-  assert.ok(html.includes('Норма &lt;пример&gt; &amp; пункт 4'));
-  assert.ok(html.includes(item.result.textKz));
-  assert.ok(html.includes(item.assessments.edition.commentKz));
-  assert.ok(!html.includes('HIDDEN-LEGACY-POINT'));
-  assert.ok(!html.includes('Документ не выбран'));
+  item.assessments.scope = { answer: 'na', comment: 'Причина неприменимости на русском.', commentKz: 'Қазақша қолданылмау себебі.' };
+  return item;
+}
+
+for (const language of ['ru', 'kz']) {
+  test(`${language.toUpperCase()}: просмотр и DOCX содержат только текст выбранного языка`, async () => {
+    const item = bilingualItem();
+    const kz = language === 'kz';
+    const model = conclusionModel(item, '2026-11-30T14:00:00+05:00', language);
+    const html = conclusionHtml(model);
+    const ownText = kz ? item.result.textKz : item.result.text;
+    const otherText = kz ? item.result.text : item.result.textKz;
+    const npa = kz ? 'Қолданылатын НҚА &lt;редакциясы&gt; &amp; 4-тармақ.' : 'Норма &lt;пример&gt; &amp; пункт 4';
+    const reason = kz ? item.assessments.scope.commentKz : item.assessments.scope.comment;
+    const otherReason = kz ? item.assessments.scope.comment : item.assessments.scope.commentKz;
+    assert.equal(model.language, language);
+    for (const text of [ownText, npa, reason, kz ? 'Заң сараптамасының қорытындысы' : 'Юридическое заключение']) assert.ok(html.includes(text), text);
+    for (const text of [otherText, otherReason, 'HIDDEN-LEGACY', '<th scope="col">Қазақша</th>', 'Документ не выбран']) assert.ok(!html.includes(text), text);
+    assert.ok(conclusionPrintHtml(model).includes(`<html lang="${kz ? 'kk' : 'ru'}">`));
+    assert.equal(item.assessments.edition.point, 'HIDDEN-LEGACY-POINT');
+    const blob = await conclusionWord(model);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    assert.deepEqual([...bytes.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04]);
+    const xml = zipEntry(bytes, 'word/document.xml');
+    assert.ok(zipEntry(bytes, '[Content_Types].xml').includes('wordprocessingml.document.main+xml'));
+    for (const text of [item.name, item.event, ownText, npa, reason, item.documents[0].number]) assert.ok(xml.includes(text), text);
+    for (const text of [otherText, otherReason, 'HIDDEN-LEGACY']) assert.ok(!xml.includes(text), text);
+    assert.match(conclusionFilename(model), new RegExp(`_${language.toUpperCase()}\\.docx$`));
+  });
+}
+
+test('при отсутствии перевода печатная версия показывает незаполненное поле без подстановки другого языка', () => {
+  const item = bilingualItem();
+  const saved = structuredClone(item);
+  delete item.result.textKz;
+  delete item.assessments.edition.commentKz;
+  const kz = conclusionHtml(conclusionModel(item, undefined, 'kz'));
+  assert.ok(kz.includes('Толтырылмаған'));
+  assert.ok(!kz.includes(item.result.text));
+  assert.ok(!kz.includes(item.assessments.edition.comment));
+  delete item.result.text;
+  item.result.textKz = saved.result.textKz;
+  const ru = conclusionHtml(conclusionModel(item));
+  assert.ok(ru.includes('Не заполнено'));
+  assert.ok(!ru.includes(item.result.textKz));
+});
+
+test('казахская версия переводит шаблон, документы, все направления и критерии уровней 2 и 3', () => {
+  for (const level of [2, 3]) {
+    const item = { ...bilingualItem(), level, directions: ['budget', 'accounting'] };
+    const groups = questionGroups(item);
+    const html = conclusionHtml(conclusionModel(item, undefined, 'kz'));
+    for (const label of [...groups.map(g => g.title), ...groups.flatMap(g => g.questions.map(q => q.title)), 'Состояние рассмотрения', 'Не проверено', 'Есть замечания', 'Аудиторский отчёт']) assert.ok(!html.includes(label), label);
+    assert.ok(html.includes('Заңгердің ескертуі'));
+    assert.ok(html.includes('Ескертулермен'));
+    assert.ok(html.includes('Аудиторлық есеп'));
+  }
+});
+
+test('TXT сохраняет обе колонки независимо от отдельной печатной версии', () => {
+  const item = bilingualItem();
   const txt = remarksText(item);
   assert.ok(txt.includes(item.assessments.edition.commentKz));
   assert.ok(txt.includes(item.assessments.edition.npa));
   assert.ok(!txt.includes('HIDDEN-LEGACY'));
-  assert.equal(item.assessments.edition.point, 'HIDDEN-LEGACY-POINT');
-  const blob = await conclusionWord(model);
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  assert.deepEqual([...bytes.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04]);
-  const xml = zipEntry(bytes, 'word/document.xml');
-  assert.ok(zipEntry(bytes, '[Content_Types].xml').includes('wordprocessingml.document.main+xml'));
-  for (const text of [item.name, item.event, item.result.textKz, item.assessments.edition.commentKz, 'Вывод юриста по представленным документам.', item.documents[0].number, 'Норма &lt;пример&gt; &amp; пункт 4']) assert.ok(xml.includes(text), text);
-  assert.ok(!xml.includes('HIDDEN-LEGACY'));
-  assert.match(conclusionFilename(model), /\.docx$/);
 });
 
-test('незавершённая форма помечается проектом и сохраняет непроверенные критерии', () => {
-  const item = seedData().find(record => record.status === 'new');
-  const model = conclusionModel(item, '2026-11-27T14:00:00+05:00');
-  const html = conclusionHtml(model);
-  assert.equal(model.draft, true);
-  assert.ok(html.includes('Проект'));
-  assert.ok(html.includes('Не проверено'));
-  assert.ok(html.includes('Общий вывод не выбран'));
-  assert.ok(!html.includes('подписан'));
+test('незавершённые формы помечаются проектом, завершённые — результатом без отметки о подписи', () => {
+  for (const language of ['ru', 'kz']) {
+    const item = seedData().find(record => record.status === 'new');
+    const model = conclusionModel(item, '2026-11-30T14:00:00+05:00', language);
+    const html = conclusionHtml(model);
+    assert.equal(model.draft, true);
+    assert.ok(html.includes(language === 'kz' ? 'Жоба' : 'Проект'));
+    assert.ok(html.includes(language === 'kz' ? 'Тексерілмеген' : 'Не проверено'));
+    assert.ok(html.includes(language === 'kz' ? 'Жалпы қорытынды таңдалмаған' : 'Общий вывод не выбран'));
+    const complete = seedData().find(record => record.status === 'completed');
+    const completeModel = conclusionModel(complete, undefined, language);
+    assert.equal(completeModel.draft, false);
+    assert.ok(!conclusionHtml(completeModel).includes(language === 'kz' ? 'Жоба' : 'Проект'));
+    assert.ok(!html.includes('подписан'));
+  }
 });

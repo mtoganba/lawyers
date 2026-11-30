@@ -508,3 +508,13 @@ dialog::backdrop { background: rgba(2, 41, 69, .38); backdrop-filter: none; }
   .bilingual-inputs > .field + .field, .bilingual-columns > div + div { border-inline-start: 0; border-top: 1px solid #e4eaf0; }
   .bilingual-inputs > .field { padding: 14px; }
 }
+
+/* Языковые версии печатного заключения */
+.print-language-switch{display:inline-flex;flex-shrink:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
+.print-language-switch button{min-width:51px;min-height:46px;padding:10px 14px;border:0;background:#fff;color:var(--navy);font:600 14px/1.4 Inter,sans-serif;cursor:pointer}
+.print-language-switch button+button{border-left:1px solid var(--line)}
+.print-language-switch button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.print-language-switch button:focus-visible{outline:2px solid #6296c7;outline-offset:-3px}
+.print-form-status{flex:1;min-width:180px;font-size:14px;line-height:1.5}
+.print-form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-left:auto}
+@media(max-width:700px){.print-form-actions{width:100%;margin-left:0}.print-form-status{font-size:13px}}
