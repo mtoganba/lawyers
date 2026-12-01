@@ -39,6 +39,10 @@ export function questionGroups(item) {
   return groups;
 }
 export function questions(item) { return questionGroups(item).flatMap(g => g.questions); }
+export function expertiseDocuments(item) {
+  if (Number(item.level) !== 3) return item.documents;
+  return item.documents.filter(doc => doc.id !== 'summary' && doc.title?.trim().toLocaleLowerCase('ru') !== 'сводный реестр нарушений');
+}
 export function progress(item) {
   const list = questions(item);
   return { total: list.length, reviewed: list.filter(q => item.assessments[q.id]?.answer && item.assessments[q.id].answer !== 'pending').length, issues: list.filter(q => item.assessments[q.id]?.answer === 'issue').length };
@@ -83,7 +87,7 @@ export function resubmit(item, now = new Date().toISOString()) {
   const next = structuredClone(item);
   next.versions.unshift({ number: item.iteration, time: now, status: item.status, assigned: item.assigned, head: item.head, conclusionDate: item.conclusionDate, directions: structuredClone(item.directions), documents: structuredClone(item.documents), assessments: structuredClone(item.assessments), result: structuredClone(item.result) });
   next.iteration += 1;
-  next.documents = next.documents.map(d => ({ ...d, version: d.version + 1, date: now.slice(0, 10) }));
+  next.documents = expertiseDocuments(next).map(d => ({ ...d, version: d.version + 1, date: now.slice(0, 10) }));
   next.assessments = {}; next.result = { outcome: '', text: '', textKz: '', attachments: [] };
   next.status = 'work'; next.conclusionCreated = true;
   next.history.unshift({ time: now, action: 'Получен исправленный комплект', detail: `Повторная проверка · передача ${next.iteration}`, author: 'Аудитор · демонстрация' });
@@ -100,7 +104,7 @@ export function seedData() {
   ];
   return rows.map(([num, level, status, name, bin, event, received, due, assigned, dirs]) => {
     const id = `ЮЭ-2026-${num}`;
-    const specs = level === 2 ? [['report', 'Аудиторский отчёт', `АО-${event}`, 'Основной документ'], ['register', 'Реестр нарушений', `РН-${event}`, 'Приложение'], ['proof', 'Аудиторские доказательства', `${event}/02`, 'Подтверждающие материалы']] : [['conclusion', 'Аудиторское заключение', `АЗ-${event}`, 'Основной документ'], ['instruction', 'Предписание на устранение нарушений', `П-${event}`, 'Итоговый документ'], ['summary', 'Сводный реестр нарушений', `СР-${event}`, 'Приложение']];
+    const specs = level === 2 ? [['report', 'Аудиторский отчёт', `АО-${event}`, 'Основной документ'], ['register', 'Реестр нарушений', `РН-${event}`, 'Приложение'], ['proof', 'Аудиторские доказательства', `${event}/02`, 'Подтверждающие материалы']] : [['conclusion', 'Аудиторское заключение', `АЗ-${event}`, 'Основной документ'], ['instruction', 'Предписание на устранение нарушений', `П-${event}`, 'Итоговый документ']];
     const item = { id, level, status, name, bin, event, received, due, assigned, directions: dirs, iteration: 1, auditor: 'Жукенов Каримжан Амангельдыевич', assessments: {}, result: { outcome: '', text: '', textKz: '', attachments: [] }, documents: specs.map(([docId, title, number, kind]) => ({ id: docId, title, number, kind, version: 1, date: received })), history: [{ time: `${received}T09:00:00+05:00`, action: 'Комплект поступил на юридическую экспертизу', detail: `Основных документов: ${specs.length}`, author: 'ВГА · демонстрация' }], versions: [] };
     if (status !== 'new') item.history.unshift({ time: `${received}T10:15:00+05:00`, action: 'Назначен исполнитель', detail: assigned, author: 'Руководитель правового подразделения' });
     if (status === 'rework') {

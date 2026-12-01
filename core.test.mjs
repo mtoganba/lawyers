@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seedData, questionGroups, questions, progress, finishReview, resubmit, completionErrors } from './core.js';
+import { seedData, questionGroups, questions, progress, finishReview, resubmit, completionErrors, expertiseDocuments } from './core.js';
 
 function reviewedItem() {
   const item = seedData().find(i => i.status === 'work' && i.level === 2);
@@ -98,3 +98,27 @@ test('сохранённая карточка с отключённым напр
   assert.deepEqual(item.assessments, oldAnswers);
 });
 
+
+test('сводный реестр исключается только из текущего комплекта уровня 3 с сохранением оценок и прежних передач', () => {
+  const item = seedData().find(record => record.level === 3 && record.status === 'work');
+  const legacy = { id: 'summary', title: 'Сводный реестр нарушений', number: 'СР-ТЕСТ', version: 1, date: item.received };
+  item.documents.push(legacy);
+  item.assessments.scope = { answer: 'issue', comment: 'Сохранённое замечание', commentKz: 'Сақталған ескерту' };
+  item.result.text = 'Сохранённый вывод';
+  item.result.textKz = 'Сақталған қорытынды';
+  item.versions = [{ number: 0, documents: structuredClone(item.documents) }];
+  const saved = structuredClone(item);
+  const current = { ...item, documents: expertiseDocuments(item) };
+  assert.deepEqual(current.documents.map(doc => doc.id), ['conclusion', 'instruction']);
+  assert.deepEqual(current.assessments, saved.assessments);
+  assert.deepEqual(current.result, saved.result);
+  assert.deepEqual(current.versions, saved.versions);
+  assert.deepEqual(item, saved, 'чтение состава не изменяет исходную сохранённую карточку');
+  const next = resubmit({ ...item, status: 'rework' });
+  assert.deepEqual(next.documents.map(doc => doc.id), ['conclusion', 'instruction']);
+  assert.ok(next.versions[0].documents.some(doc => doc.id === 'summary'));
+  assert.deepEqual(next.versions[0].assessments, saved.assessments);
+  const main = seedData().find(record => record.level === 2);
+  assert.deepEqual(expertiseDocuments(main), main.documents);
+  assert.ok(main.documents.some(doc => doc.id === 'register'));
+});

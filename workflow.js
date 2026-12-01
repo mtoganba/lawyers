@@ -1,4 +1,4 @@
-import { STAFF, progress, completionErrors, seedData } from './core.js?v=bilingual-1';
+import { STAFF, progress, completionErrors, seedData } from './core.js?v=no-final-summary-1';
 
 export const DEFAULT_HEAD = 'Ахметова Алия Маратовна';
 export const ACTORS = [

@@ -39,6 +39,7 @@ test('новые комплекты не наследуют дополнител
   const values = { name: 'Тестовый объект', bin: '000000001008', event: 'ТЕСТ-1', level: 3 };
   const packet = newPacket([], values);
   assert.deepEqual(packet.directions, []);
+  assert.deepEqual(packet.documents.map(doc => doc.id), ['conclusion', 'instruction']);
   assert.equal(questions(packet).length, 9);
   assert.equal(packet.assigned, '');
   assert.equal(hasConclusion(packet), false);

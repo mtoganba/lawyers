@@ -1,7 +1,7 @@
-import { STAFF, STATUS, ANSWERS, DIRECTIONS, OUTCOMES, seedData, questionGroups, questions, progress, findings, assessmentErrors, completionErrors, finishReview, resubmit } from './core.js?v=bilingual-1';
-import { conclusionModel, conclusionPreviewHtml, conclusionWord, conclusionFilename, remarksText } from './print-forms.js?v=print-languages-1';
+import { STAFF, STATUS, ANSWERS, DIRECTIONS, OUTCOMES, seedData, expertiseDocuments, questionGroups, questions, progress, findings, assessmentErrors, completionErrors, finishReview, resubmit } from './core.js?v=no-final-summary-1';
+import { conclusionModel, conclusionPreviewHtml, conclusionWord, conclusionFilename, remarksText } from './print-forms.js?v=no-final-summary-1';
 
-import { ACTORS, DEFAULT_HEAD, QUEUE_TABS, headOf, hasConclusion, objectCases, stageStep, queueRows, inQueueTab, searchQueue, newPacket, assignExpert, createConclusion, submitConclusion } from './workflow.js?v=bilingual-1';
+import { ACTORS, DEFAULT_HEAD, QUEUE_TABS, headOf, hasConclusion, objectCases, stageStep, queueRows, inQueueTab, searchQueue, newPacket, assignExpert, createConclusion, submitConclusion } from './workflow.js?v=no-final-summary-1';
 
 const paths = {
   scale: '<path d="M12 3v17m-5 1h10M5 7h14M6 7l-4 8h8L6 7Zm12 0-4 8h8l-4-8Z"/>',
@@ -40,6 +40,8 @@ const KEY = 'saq-lawyers-v1';
 let storageAvailable = true;
 let records;
 try { const value = JSON.parse(localStorage.getItem(KEY) || 'null'); records = Array.isArray(value) && value.every(r => r.id && r.documents && r.assessments && r.result && r.history && r.versions && r.directions) ? value : seedData(); } catch { records = seedData(); }
+// Update the current package without resetting saved assessments, results or previous transmissions.
+for (const item of records) item.documents = expertiseDocuments(item);
 const state = { resultView: 'edit', printZoom: 80, printLanguage: 'ru', printGeneratedAt: null, tab: 'mine', actor: STAFF[0], version: 'current', search: '', level: 'all', assignee: 'all', today: false, reviewGroup: 'common', errors: [], savedAt: '', previewDocument: null };
 const collapsedPanels = new Map();
 const main = document.querySelector('main');

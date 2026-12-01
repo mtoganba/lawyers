@@ -123,3 +123,20 @@ test('незавершённые формы помечаются проекто�
     assert.ok(!html.includes('подписан'));
   }
 });
+
+test('печатные формы уровня 3 содержат заключение и предписание без сводного реестра', async () => {
+  const item = seedData().find(record => record.level === 3);
+  for (const language of ['ru', 'kz']) {
+    const model = conclusionModel(item, undefined, language);
+    const documents = model.blocks.find(block => block.type === 'table');
+    assert.equal(documents.rows.length, 2);
+    const html = conclusionHtml(model);
+    const blob = await conclusionWord(model);
+    const xml = zipEntry(new Uint8Array(await blob.arrayBuffer()), 'word/document.xml');
+    for (const text of ['Сводный реестр нарушений', 'Бұзушылықтардың жиынтық тізілімі']) {
+      assert.ok(!html.includes(text));
+      assert.ok(!xml.includes(text));
+    }
+    for (const doc of item.documents) assert.ok(xml.includes(doc.number));
+  }
+});
