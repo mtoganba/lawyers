@@ -151,7 +151,7 @@ function stagePanel(object, level) {
   if (item && hasConclusion(item)) action = `<a class="btn small" href="${reviewUrl(item)}">Открыть заключение</a>`;
   else if (item?.assigned === state.actor && item.status === 'work') action = `<button class="btn small primary" data-action="create-conclusion" data-item="${item.id}">Создать заключение</button>`;
   return `<section class="qc-stage" aria-label="Юридическая экспертиза ${level}"><header class="qc-stage-head"><span class="qc-stage-number">${level}</span><h3>${level === 2 ? 'Основной этап' : 'Заключительный этап'}</h3><span class="tag ${item?.status || ''}">${item ? esc(STATUS[item.status]) : 'Материалы не поступили'}</span><p class="workflow-note neutral">${esc(item ? step.step : step.detail)}</p>${action}</header><div class="quality-assignment"><div class="qc-facts">${item ? `<div class="qc-fact"><span>Дело юридической экспертизы</span><strong>№ ${esc(item.id)}</strong></div>` : ''}<div class="qc-fact"><span>Руководитель юридической экспертизы</span><strong>${esc(headOf(item))}</strong>${item && state.actor === headOf(item) && !['completed', 'review'].includes(item.status) ? `<button class="qc-link" data-action="change-head" data-item="${item.id}">Изменить</button>` : ''}</div><div class="qc-fact"><span>Ответственный юрист</span><strong class="${item?.assigned ? '' : 'qc-empty'}">${esc(item?.assigned || 'Не назначен')}</strong></div><div class="qc-fact"><span>Документы этапа</span>${item ? `<details class="qc-sources"><summary>${item.documents.length} документа</summary><ul>${item.documents.map(doc => `<li><button class="qc-link" data-document="${doc.id}" data-item="${item.id}">${esc(doc.title)}</button><span>v${doc.version}</span></li>`).join('')}</ul></details>` : '<strong class="qc-empty">Пока нет</strong>'}</div></div>
-  ${editableAssignment ? `<form class="qc-form" data-assignment="${item.id}"><div class="qc-form-row"><select class="select" name="expert" aria-label="${item.assigned ? 'Новый юрист' : 'Юрист'} — юридическая экспертиза ${level}"><option value="">${item.assigned ? 'Новый юрист' : 'Юрист'}: не выбран</option>${STAFF.filter(name => name !== item.assigned).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select><button class="btn small ${item.assigned ? '' : 'primary'}" type="submit" disabled>${item.assigned ? 'Заменить юриста' : 'Назначить юриста'}</button></div>${item.assigned ? '<label class="field">Причина замены юриста <span class="required">*</span><textarea name="reason" rows="2" placeholder="Укажите причину замены"></textarea></label>' : ''}</form>` : ''}
+  ${editableAssignment ? `<form class="qc-form" data-assignment="${item.id}"><div class="qc-form-row"><select class="select" name="expert" aria-label="${item.assigned ? 'Новый юрист' : 'Юрист'} — юридическая экспертиза ${level}"><option value="">${item.assigned ? 'Новый юрист' : 'Юрист'}: не выбран</option>${STAFF.filter(name => name !== item.assigned).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select><button class="btn small ${item.assigned ? '' : 'primary'}" type="submit" disabled>${item.assigned ? 'Заменить юриста' : 'Назначить юриста'}</button></div>${item.assigned ? '<label class="field" data-assignment-reason hidden>Причина замены юриста <span class="required">*</span><textarea name="reason" rows="2" placeholder="Укажите причину замены" disabled></textarea></label>' : ''}</form>` : ''}
   ${item?.status === 'rework' ? `<div class="stage-footnote"><span>Замечания переданы аудитору. Предыдущие версии сохраняются.</span><button class="btn small" data-action="resubmit" data-item="${item.id}">Тест: получить исправления</button></div>` : ''}
   ${!item ? `<div class="stage-footnote"><span>${level === 2 && object.stages[3] ? 'Сведения о юридической экспертизе 2 в макете отсутствуют.' : 'Комплект появится после передачи документов из ВГА.'}</span><button class="text-link" data-action="receive-stage" data-level="${level}" data-object="${object.id}">Тестовая передача документов</button></div>` : ''}</div></section>`;
 }
@@ -309,7 +309,14 @@ function renderActor() {
 function updateAssignment(form) {
   const item = records.find(record => record.id === form.dataset.assignment);
   const button = form.querySelector('button[type="submit"]');
-  button.disabled = !form.elements.expert.value || Boolean(item.assigned && !form.elements.reason.value.trim());
+  const selected = Boolean(form.elements.expert.value);
+  const reasonField = form.querySelector('[data-assignment-reason]');
+  if (reasonField) {
+    reasonField.hidden = !selected;
+    form.elements.reason.disabled = !selected;
+    form.elements.reason.required = selected;
+  }
+  button.disabled = !selected || Boolean(item.assigned && !form.elements.reason.value.trim());
 }
 document.addEventListener('submit', event => {
   const form = event.target.closest('[data-assignment]'); if (!form) return;

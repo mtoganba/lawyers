@@ -359,7 +359,8 @@ input:disabled, select:disabled, textarea:disabled, .field :is(input, select, te
 .qc-stage .quality-assignment { border-color: var(--line-soft); }
 .qc-sources > summary, .qc-link { color: var(--blue); }
 .qc-form { border-color: var(--line-soft); border-radius: 8px; background: #fafbfc; }
-.qc-form .select { height: 32px; min-height: 32px; font-size: 12px; }
+.qc-form .select { height: 40px; min-height: 40px; padding: 8px 30px 8px 11px; font-size: 13px; line-height: 22px; }
+.qc-form [data-assignment-reason][hidden] { display: none; }
 .workflow-note { color: var(--muted); background: var(--soft, #f4f5f7); }
 /* Document workspace and its section navigator. */
 .conclusion-toolbar { padding: 8px 12px; margin-bottom: 14px; border-radius: 8px; }
