@@ -9,11 +9,15 @@ export const QUEUE_TABS = {
   mine: { title: 'Мои действия', description: 'Объекты и этапы, по которым действие требуется от вашей учётной записи.', emptyTitle: 'Сейчас от вас не требуется действие', emptyText: 'Здесь появятся объекты, когда вам потребуется назначить юриста, подготовить или рассмотреть заключение.' },
   legal: { title: 'В работе ЮЭ', description: 'Переданные комплекты: назначение юриста, подготовка и рассмотрение заключений.', emptyTitle: 'В работе ЮЭ пока нет комплектов', emptyText: 'Комплект появится после передачи аудитором на юридическую экспертизу.' },
   auditor: { title: 'Ожидаем аудитора', description: 'Материалы готовятся, ожидают передачи на юридическую экспертизу или исправления замечаний.', emptyTitle: 'Нет объектов, ожидающих аудитора', emptyText: 'Здесь появятся объекты, по которым аудитор готовит материалы или исправляет замечания.' },
-  all: { title: 'Все объекты', description: 'Текущий шаг по каждому объекту. Юридическая экспертиза 2 и 3 доступны внутри объекта.', emptyTitle: 'Объекты не найдены', emptyText: 'Объекты появятся после поступления аудиторских мероприятий.' }
+  all: { title: 'Все объекты', description: 'Текущий шаг по каждому доступному объекту.', emptyTitle: 'Объекты не найдены', emptyText: 'Здесь появятся доступные вам аудиторские мероприятия.' }
 };
 export const hasConclusion = item => Boolean(item && (item.conclusionCreated ?? (Object.keys(item.assessments).length || item.result.outcome || item.result.text || item.result.textKz || ['completed', 'rework', 'review'].includes(item.status))));
 export const headOf = item => item?.head || DEFAULT_HEAD;
 export const objectKey = item => `${String(item.bin || '').trim()}|${String(item.event || '').trim()}`;
+
+export const isHead = (records, actor) => Boolean(actor && (actor === DEFAULT_HEAD || records.some(item => headOf(item) === actor)));
+export const canViewCase = (item, actor, records) => Boolean(item && actor && (isHead(records, actor) || item.assigned === actor));
+export const visibleCases = (records, actor) => records.filter(item => canViewCase(item, actor, records));
 
 export function objectCases(records) {
   const groups = new Map();
@@ -38,13 +42,14 @@ export function stageStep(item, level, actor = '') {
 }
 
 export function queueRows(records, actor = '') {
-  return objectCases(records).map(object => {
+  const head = isHead(records, actor);
+  return objectCases(visibleCases(records, actor)).map(object => {
     const stages = [object.stages[2], object.stages[3]].filter(Boolean);
     const pending = stages.find(item => item.status !== 'completed');
     // Этап 3 ещё ожидается после завершения экспертизы 2. Если заключительный этап
     // завершён, строка завершена; отсутствие сведений об этапе 2 не создаёт фиктивного заключения.
-    const row = pending ? stageStep(pending, pending.level, actor) : object.stages[3] ? stageStep(object.stages[3], 3, actor) : stageStep(null, 3, actor);
-    if (!pending && !object.stages[3]) row.responsible = object.stages[2]?.auditor || 'Аудитор';
+    const row = pending ? stageStep(pending, pending.level, actor) : object.stages[3] ? stageStep(object.stages[3], 3, actor) : head ? stageStep(null, 3, actor) : stageStep(object.stages[2], 2, actor);
+    if (head && !pending && !object.stages[3]) row.responsible = object.stages[2]?.auditor || 'Аудитор';
     return { ...object, ...row };
   });
 }

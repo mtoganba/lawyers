@@ -1,7 +1,7 @@
 import { STAFF, STATUS, ANSWERS, DIRECTIONS, OUTCOMES, seedData, expertiseDocuments, questionGroups, questions, progress, findings, assessmentErrors, completionErrors, finishReview, resubmit } from './core.js?v=no-final-summary-1';
 import { conclusionModel, conclusionPreviewHtml, conclusionWord, conclusionFilename, remarksText } from './print-forms.js?v=no-final-summary-1';
 
-import { ACTORS, DEFAULT_HEAD, QUEUE_TABS, headOf, hasConclusion, objectCases, stageStep, queueRows, inQueueTab, searchQueue, newPacket, assignExpert, createConclusion, submitConclusion } from './workflow.js?v=no-final-summary-1';
+import { ACTORS, DEFAULT_HEAD, QUEUE_TABS, headOf, isHead, canViewCase, visibleCases, hasConclusion, objectCases, stageStep, queueRows, inQueueTab, searchQueue, newPacket, assignExpert, createConclusion, submitConclusion } from './workflow.js?v=case-visibility-1';
 
 const paths = {
   scale: '<path d="M12 3v17m-5 1h10M5 7h14M6 7l-4 8h8L6 7Zm12 0-4 8h8l-4-8Z"/>',
@@ -58,7 +58,15 @@ function persist(show = false) {
 }
 function addHistory(item, action, detail, author = state.actor) { item.history.unshift({ time: new Date().toISOString(), action, detail, author }); }
 function currentRoute() { const parts = location.hash.replace(/^#\/?/, '').split('/').map(p => { try { return decodeURIComponent(p); } catch { return ''; } }); return { view: parts[0] || 'registry', id: parts[1], tab: parts[2] || 'documents' }; }
-function currentItem() { return records.find(item => item.id === currentRoute().id); }
+function availableRecords() { return visibleCases(records, state.actor); }
+function accessibleItem(id) {
+  const item = records.find(item => item.id === id);
+  return canViewCase(item, state.actor, records) ? item : null;
+}
+function currentItem() { return accessibleItem(currentRoute().id); }
+function accessibleObject(id) {
+  return objectCases(availableRecords()).find(object => object.id === id || Object.values(object.stages).some(item => item.id === id));
+}
 function navigate(hash) { state.errors = []; if (location.hash === hash) render(); else location.hash = hash; document.querySelector('#sidebar').classList.remove('open'); }
 function reviewUrl(item, tab = 'form') { return `#/review/${encodeURIComponent(item.id)}/${tab}`; }
 function isReadonly(item) { return state.version !== 'current' || item.status !== 'work' || item.assigned !== state.actor || !hasConclusion(item); }
@@ -80,7 +88,7 @@ function modalShell(title, body, footer = '', size = '') { modal.style.width = s
 function closeModal() { modal.close(); }
 function download(filename, content, type = 'text/plain;charset=utf-8') { const url = URL.createObjectURL(new Blob([content], { type })); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 function objectUrl(object) { return `#/object/${encodeURIComponent(object.id)}`; }
-function objectFor(item) { return objectCases(records).find(object => object.key === `${item.bin}|${item.event}`); }
+function objectFor(item) { return objectCases(availableRecords()).find(object => object.key === `${item.bin}|${item.event}`); }
 function replaceRecord(item) { records[records.findIndex(record => record.id === item.id)] = item; }
 function viewItem(item) {
   const snapshot = state.version === 'current' ? null : item.versions[Number(state.version)];
@@ -131,6 +139,7 @@ function prepareCollapsiblePanels() {
   }
 }
 function matches(item) {
+  if (!canViewCase(item, state.actor, records)) return false;
   const row = queueRows(records, state.actor).find(row => row.key === `${item.bin}|${item.event}`);
   return row && inQueueTab(row, state.tab) && searchQueue(row, state.search);
 }
@@ -139,7 +148,7 @@ function renderRegistry() {
   const rows = queueRows(records, state.actor);
   const current = QUEUE_TABS[state.tab] || QUEUE_TABS.mine;
   const visible = rows.filter(row => inQueueTab(row, state.tab) && searchQueue(row, state.search));
-  main.innerHTML = `<div class="quality-registry"><div class="quality-registry-head"><div><h1>Юридическая экспертиза</h1><p>Что требует действия и кто продолжает работу</p></div><div class="registry-tools"><button class="text-link" data-action="export-registry">${icon('download')}Выгрузить реестр</button><button class="btn small" data-action="sample">${icon('plus')}Тестовый комплект</button></div></div>
+  main.innerHTML = `<div class="quality-registry"><div class="quality-registry-head"><div><h1>Юридическая экспертиза</h1><p>${isHead(records, state.actor) ? 'Что требует действия и кто продолжает работу' : 'Дела, поступившие вам в работу'}</p></div><div class="registry-tools"><button class="text-link" data-action="export-registry">${icon('download')}Выгрузить реестр</button>${isHead(records, state.actor) ? `<button class="btn small" data-action="sample">${icon('plus')}Тестовый комплект</button>` : ''}</div></div>
   <section class="surface quality-filters" aria-label="Поиск и фильтры"><div class="quality-filter-row"><div class="quality-tabs" role="tablist" aria-label="Объекты юридической экспертизы">${Object.entries(QUEUE_TABS).map(([key, tab]) => `<button role="tab" aria-selected="${state.tab === key}" class="${state.tab === key ? 'active' : ''}" data-tab="${key}">${tab.title}<span class="quality-tab-count">${rows.filter(row => inQueueTab(row, key)).length}</span></button>`).join('')}</div><label class="quality-search">${icon('search')}<input id="registry-search" aria-label="Поиск объекта" placeholder="Наименование, БИН или номер мероприятия" value="${esc(state.search)}" autocomplete="off"></label></div><div class="quality-filter-summary"><span>${current.description}</span><span role="status" aria-live="polite">Найдено: <strong>${visible.length}</strong></span></div></section>
   <section class="surface quality-objects-panel" aria-label="Реестр объектов юридической экспертизы">${visible.length ? `<div class="table-wrap"><table class="quality-objects-table"><thead><tr><th>Объект аудита</th><th>Этап</th><th>Следующий шаг</th><th>Ответственный</th><th>Действие</th></tr></thead><tbody>${visible.map(row => `<tr><td><a class="quality-object-link" href="${objectUrl(row)}">${esc(row.name)}</a><small>${esc(row.event)} · БИН ${esc(row.bin)}</small></td><td><strong>Юридическая экспертиза ${row.level}</strong><small>${row.level === 2 ? 'Основной этап' : 'Заключительный этап'}</small></td><td>${stateBadge(row)}<strong class="quality-step">${esc(row.step)}</strong>${row.detail ? `<small>${esc(row.detail)}</small>` : ''}</td><td>${esc(row.responsible)}</td><td><a class="btn small" href="${objectUrl(row)}">Открыть объект</a></td></tr>`).join('')}</tbody></table></div>` : `<div class="quality-empty-state"><h2>${state.search.trim() ? 'Объекты не найдены' : current.emptyTitle}</h2><p>${state.search.trim() ? 'Измените условия поиска.' : current.emptyText}</p>${state.tab !== 'all' ? '<button class="btn" data-action="show-all">Показать все объекты</button>' : ''}</div>`}</section></div>`;
 }
@@ -156,7 +165,8 @@ function stagePanel(object, level) {
   ${!item ? `<div class="stage-footnote"><span>${level === 2 && object.stages[3] ? 'Сведения о юридической экспертизе 2 в макете отсутствуют.' : 'Комплект появится после передачи документов из ВГА.'}</span><button class="text-link" data-action="receive-stage" data-level="${level}" data-object="${object.id}">Тестовая передача документов</button></div>` : ''}</div></section>`;
 }
 function renderObject(object) {
-  main.innerHTML = `<div class="quality-registry object-workspace"><div class="page-toolbar"><button class="btn small" data-action="home">Все объекты</button><button class="btn small" data-action="object-history" data-object="${object.id}">${icon('history')}История рассмотрения</button></div><section class="qc-object"><div class="qc-object-head"><h1>${esc(object.name)}</h1><span class="tag">${object.stages[3]?.status === 'completed' ? 'Рассмотрение завершено' : 'Аудиторское мероприятие'}</span></div><div class="qc-facts"><div class="qc-fact"><span>Регистрационный номер</span><strong>${esc(object.event)}</strong></div><div class="qc-fact"><span>БИН</span><strong>${esc(object.bin)}</strong></div><div class="qc-fact qc-fact-wide"><span>Цель (предмет) аудита</span><strong>${esc(object.purpose || 'Не указана в демонстрационном комплекте')}</strong></div></div></section><h2 class="qc-section-title">Заключения юридической экспертизы</h2><div class="qc-stages">${[2, 3].map(level => stagePanel(object, level)).join('')}</div></div>`;
+  const levels = [2, 3].filter(level => isHead(records, state.actor) || object.stages[level]);
+  main.innerHTML = `<div class="quality-registry object-workspace"><div class="page-toolbar"><button class="btn small" data-action="home">Все объекты</button><button class="btn small" data-action="object-history" data-object="${object.id}">${icon('history')}История рассмотрения</button></div><section class="qc-object"><div class="qc-object-head"><h1>${esc(object.name)}</h1><span class="tag">${object.stages[3]?.status === 'completed' ? 'Рассмотрение завершено' : 'Аудиторское мероприятие'}</span></div><div class="qc-facts"><div class="qc-fact"><span>Регистрационный номер</span><strong>${esc(object.event)}</strong></div><div class="qc-fact"><span>БИН</span><strong>${esc(object.bin)}</strong></div><div class="qc-fact qc-fact-wide"><span>Цель (предмет) аудита</span><strong>${esc(object.purpose || 'Не указана в демонстрационном комплекте')}</strong></div></div></section><h2 class="qc-section-title">Заключения юридической экспертизы</h2><div class="qc-stages">${levels.map(level => stagePanel(object, level)).join('')}</div></div>`;
 }
 function renderDocuments(item) {
   const original = records.find(record => record.id === item.id);
@@ -223,11 +233,14 @@ function renderTemplates() {
   const groups = questionGroups({ directions: Object.keys(DIRECTIONS), level: 3 });
   main.innerHTML = `<div class="page-heading"><div><h1>Проверочные листы</h1><p>Предлагаемые критерии правовой оценки для юридической экспертизы 2 и 3</p></div><button class="btn" data-action="home">К реестру</button></div><div class="notice">${icon('info')}<div><strong>Рабочие примеры критериев</strong>Вопросы используются для демонстрации процесса. Содержание листов и их обязательность необходимо согласовать с правовым подразделением.</div></div><div class="template-grid">${groups.map(g => `<button class="template-card" data-template="${g.id}">${icon(g.id === 'common' ? 'scale' : 'checklist')}<h3>${g.title}</h3><p>${g.id === 'common' ? 'Применимость норм, редакция законодательства, доказательства и правовая квалификация.' : g.id === 'final' ? 'Рекомендации, требования, адресат предписания и учёт предыдущей экспертизы.' : `Проверка правового обоснования выводов по направлению «${g.title}».`}</p><small>${g.questions.length} критериев · ${g.id === 'final' ? 'Юридическая экспертиза 3' : 'Юридическая экспертиза 2 и 3'}</small><span class="text-link">Посмотреть критерии</span></button>`).join('')}</div>`;
 }
+function renderUnavailable() {
+  main.innerHTML = '<div class="surface empty-state"><h1>Дело недоступно</h1><p>Вернитесь в реестр и выберите доступную экспертизу.</p><button class="btn" data-action="home">К реестру</button></div>';
+}
 function render() {
   const route = currentRoute();
   document.querySelectorAll('[data-nav]').forEach(el => el.classList.toggle('active', route.view !== 'templates'));
-  if (route.view === 'review') { const item = records.find(i => i.id === route.id); if (item) renderDetail(item, route.tab); else main.innerHTML = '<div class="surface empty-state"><h1>Карточка не найдена</h1><p>Вернитесь в реестр и выберите экспертизу.</p><button class="btn" data-action="home">К реестру</button></div>'; }
-  else if (route.view === 'object') { const object = objectCases(records).find(object => object.id === route.id || Object.values(object.stages).some(item => item.id === route.id)); if (object) renderObject(object); else main.innerHTML = '<div class="surface empty-state"><h1>Объект не найден</h1><button class="btn" data-action="home">К реестру</button></div>'; }
+  if (route.view === 'review') { const item = accessibleItem(route.id); if (item) renderDetail(item, route.tab); else renderUnavailable(); }
+  else if (route.view === 'object') { const object = accessibleObject(route.id); if (object) renderObject(object); else renderUnavailable(); }
   else if (route.view === 'templates') renderTemplates(); else renderRegistry();
   prepareCollapsiblePanels();
   renderActor();
@@ -235,6 +248,7 @@ function render() {
 }
 
 function documentPreview(item, documentId, versionItem = null) {
+  if (!accessibleItem(item?.id)) return;
   const source = versionItem || viewItem(item); const doc = source.documents.find(d => d.id === documentId); if (!doc) return;
   state.previewDocument = { itemId: item.id, documentId, versionItem };
   const sample = {
@@ -248,6 +262,7 @@ function documentPreview(item, documentId, versionItem = null) {
   modalShell(doc.title, `<div class="doc-preview"><div class="preview-mark">Демонстрационный фрагмент · не официальный документ</div><h3>${esc(doc.title)}</h3><dl><dt>Объект аудита</dt><dd>${esc(item.name)}</dd><dt>Номер документа</dt><dd>${esc(doc.number)}</dd><dt>Дата / версия</dt><dd>${date(doc.date)} · версия ${doc.version}</dd></dl>${sample[doc.id] || '<p>Демонстрационный материал.</p>'}</div>`, `<button class="btn" data-action="close-modal">Закрыть</button><button class="btn primary" data-action="download-document">${icon('download')}Скачать фрагмент TXT</button>`, '850px');
 }
 async function downloadConclusionWord(item) {
+  if (!accessibleItem(item?.id)) return;
   item = viewItem(item);
   const buttons = [...document.querySelectorAll('[data-action="download-word"],[data-action="export-result"]')];
   buttons.forEach(button => { button.disabled = true; });
@@ -255,12 +270,14 @@ async function downloadConclusionWord(item) {
     state.printGeneratedAt ||= new Date().toISOString();
     const model = conclusionModel(item, state.printGeneratedAt, state.printLanguage);
     const blob = await conclusionWord(model);
+    if (!accessibleItem(item.id)) return;
     download(conclusionFilename(model), blob, blob.type);
     toast('Печатная форма Word сформирована');
   } catch (error) { toast('Не удалось сформировать Word. Обновите страницу и повторите загрузку.'); }
   finally { buttons.forEach(button => { button.disabled = false; }); }
 }
 async function printConclusion(item) {
+  if (!accessibleItem(item?.id)) return;
   try {
     if (state.resultView !== 'print') {
       state.resultView = 'print'; state.printGeneratedAt = new Date().toISOString(); render();
@@ -271,10 +288,12 @@ async function printConclusion(item) {
       const timeout = setTimeout(() => reject(new Error('Print preview timeout')), 7000);
       frame.addEventListener('load', () => { clearTimeout(timeout); resolve(); }, { once: true });
     });
+    if (!accessibleItem(item.id)) return;
     frame.contentWindow.focus(); frame.contentWindow.print();
   } catch (error) { toast('Не удалось открыть печать. Скачайте форму Word и распечатайте её из редактора.'); }
 }
 function exportResult(item) {
+  if (!accessibleItem(item?.id)) return;
   item = viewItem(item);
   download(`Замечания-${item.id}.txt`, '\uFEFF' + remarksText(item));
 }
@@ -300,14 +319,15 @@ function openReturn(item) {
 
 function renderActor() {
   const select = document.querySelector('#actor-select');
-  select.innerHTML = ACTORS.map(actor => `<option value="${esc(actor.name)}" ${state.actor === actor.name ? 'selected' : ''}>${esc(actor.name)}${records.some(item => headOf(item) === actor.name) ? ' · руководитель' : ' · юрист'}</option>`).join('');
+  select.innerHTML = ACTORS.map(actor => `<option value="${esc(actor.name)}" ${state.actor === actor.name ? 'selected' : ''}>${esc(actor.name)}${isHead(records, actor.name) ? ' · руководитель' : ' · юрист'}</option>`).join('');
   document.querySelector('#actor-name').textContent = state.actor;
-  const heads = records.some(item => headOf(item) === state.actor);
+  const heads = isHead(records, state.actor);
   document.querySelector('#actor-role').textContent = heads ? 'Руководитель правового подразделения' : 'Юрист';
   document.querySelector('#actor-avatar').textContent = state.actor.split(' ').slice(0,2).map(part => part[0]).join('');
 }
 function updateAssignment(form) {
-  const item = records.find(record => record.id === form.dataset.assignment);
+  const item = accessibleItem(form.dataset.assignment);
+  if (!item) return;
   const button = form.querySelector('button[type="submit"]');
   const selected = Boolean(form.elements.expert.value);
   const reasonField = form.querySelector('[data-assignment-reason]');
@@ -321,32 +341,35 @@ function updateAssignment(form) {
 document.addEventListener('submit', event => {
   const form = event.target.closest('[data-assignment]'); if (!form) return;
   event.preventDefault();
-  const item = records.find(record => record.id === form.dataset.assignment);
+  const item = accessibleItem(form.dataset.assignment);
+  if (!item) return;
   try { replaceRecord(assignExpert(item, form.elements.expert.value, state.actor, form.elements.reason?.value || '')); persist(); render(); toast('Ответственный юрист назначен'); } catch(error) { toast(error.message); }
 });
 
 document.addEventListener('click', async event => {
   const button = event.target.closest('button,[data-action],[data-scroll]'); if (!button || button.disabled) return;
   if (button.dataset.item) state.actionItem = button.dataset.item;
-  const item = records.find(record => record.id === (button.dataset.item || (modal.contains(button) ? state.actionItem : null))) || currentItem();
+  const itemId = button.dataset.item || (modal.contains(button) ? state.actionItem : null);
+  const item = itemId ? accessibleItem(itemId) : currentItem();
+  if (itemId && !item && button.dataset.action !== 'close-modal') return;
   if (button.dataset.scroll) { event.preventDefault(); const target = document.getElementById(button.dataset.scroll); revealElement(target); target?.scrollIntoView({behavior:'smooth', block:'start'}); return; }
   if (button.dataset.tab) { state.tab = button.dataset.tab; render(); return; }
-  if (button.dataset.open) { navigate(reviewUrl(records.find(i => i.id === button.dataset.open))); return; }
+  if (button.dataset.open) { const target = accessibleItem(button.dataset.open); if (target) navigate(reviewUrl(target)); return; }
   if (button.dataset.group) { state.reviewGroup = button.dataset.group; state.errors = []; render(); return; }
   if (button.dataset.document) { documentPreview(item, button.dataset.document); return; }
-  if (button.dataset.editCriterion) { state.reviewGroup = questionGroups(item).find(g => g.questions.some(q => q.id === button.dataset.editCriterion)).id; state.resultView = 'edit'; navigate(reviewUrl(item, 'form')); requestAnimationFrame(() => { const target = document.querySelector(`[data-criterion="${button.dataset.editCriterion}"]`); revealElement(target); target?.scrollIntoView({block:'center'}); }); return; }
+  if (button.dataset.editCriterion && item) { state.reviewGroup = questionGroups(item).find(g => g.questions.some(q => q.id === button.dataset.editCriterion)).id; state.resultView = 'edit'; navigate(reviewUrl(item, 'form')); requestAnimationFrame(() => { const target = document.querySelector(`[data-criterion="${button.dataset.editCriterion}"]`); revealElement(target); target?.scrollIntoView({block:'center'}); }); return; }
   if (button.dataset.template) {
     const group = questionGroups({ directions: Object.keys(DIRECTIONS), level: 3 }).find(g => g.id === button.dataset.template);
     modalShell(group.title, '<p>Пример критериев для согласования с правовым подразделением.</p>' + group.questions.map(q => `<div class="help-step"><strong>${q.title}</strong><p>${q.text}</p></div>`).join(''), '<button class="btn" data-action="close-modal">Закрыть</button>'); return;
   }
-  if (button.dataset.viewVersion !== undefined) {
+  if (button.dataset.viewVersion !== undefined && item) {
     const version = item.versions[Number(button.dataset.viewVersion)];
     const snapshot = { ...item, ...version }; const oldFindings = findings(snapshot);
     modalShell(`Передача ${version.number} · сохранённая оценка`, `<p>Предыдущая версия комплекта. Оценка и документы доступны только для просмотра.</p>${version.documents.map(d => `<div class="version-card"><h3>${esc(d.title)} · версия ${d.version}</h3><button class="text-link" data-old-document="${d.id}" data-version-index="${button.dataset.viewVersion}">Просмотреть фрагмент</button></div>`).join('')}<h3 style="font-size:16px;margin:20px 0 13px">Замечания предыдущей передачи</h3>${oldFindings.map(f => `<div class="version-card"><h3>${esc(f.title)}</h3>${bilingualValue('Замечание юриста', f, 'comment')}${bilingualValue('Норма НПА', f, 'npa')}${bilingualValue('Рекомендуемое исправление', f, 'recommendation')}</div>`).join('') || '<p class="subtext">Замечания не зафиксированы.</p>'}`, '<button class="btn" data-action="versions">К списку версий</button><button class="btn primary" data-action="close-modal">Закрыть</button>'); return;
   }
-  if (button.dataset.oldDocument) { documentPreview(item, button.dataset.oldDocument, item.versions[Number(button.dataset.versionIndex)]); return; }
+  if (button.dataset.oldDocument && item) { documentPreview(item, button.dataset.oldDocument, item.versions[Number(button.dataset.versionIndex)]); return; }
   if (button.dataset.removeAttachment !== undefined && item && !isReadonly(item)) { item.result.attachments.splice(Number(button.dataset.removeAttachment), 1); persist(); render(); return; }
-  if (button.dataset.downloadAttachment !== undefined) {
+  if (button.dataset.downloadAttachment !== undefined && item) {
     const f = item.result.attachments[Number(button.dataset.downloadAttachment)]; if (f) { const a = document.createElement('a'); a.href = f.data; a.download = f.name; a.click(); } return;
   }
   switch (button.dataset.action) {
@@ -357,8 +380,9 @@ document.addEventListener('click', async event => {
     case 'templates': if (currentRoute().view === 'review') modalShell('О проверочных листах', '<p>Критерии помогают структурировать правовую оценку. Юрист выбирает применимые направления, проверяет документы и обосновывает замечания.</p><p>Предлагаемые вопросы требуют согласования с правовым подразделением. Их заполнение не заменяет профессиональную оценку юриста.</p>', '<button class="btn primary" data-action="close-modal">Понятно</button>'); else navigate('#/templates'); break;
     case 'close-modal': closeModal(); break;
     case 'reset-filters': Object.assign(state, { tab: 'all', search: '', level: 'all', assignee: 'all', today: false }); render(); break;
-    case 'sample': openSample(); break;
+    case 'sample': if (isHead(records, state.actor)) openSample(); break;
     case 'confirm-sample': {
+      if (!isHead(records, state.actor)) return;
       try {
         const packet = newPacket(records, { name: document.querySelector('#sample-name').value, bin: document.querySelector('#sample-bin').value, event: document.querySelector('#sample-event').value, level: Number(document.querySelector('#sample-level').value) });
         records.unshift(packet); persist(); closeModal(); navigate(objectUrl(objectFor(packet))); toast('Демонстрационный комплект получен из ВГА');
@@ -372,14 +396,17 @@ document.addEventListener('click', async event => {
       break;
     }
     case 'receive-stage': {
-      const object = objectCases(records).find(object => object.id === button.dataset.object);
+      if (!isHead(records, state.actor)) return;
+      const object = accessibleObject(button.dataset.object);
+      if (!object) return;
       const level = Number(button.dataset.level);
       state.receiveObject = object.id; state.receiveLevel = level;
       modalShell('Тестовая передача из ВГА', `<p>${esc(object.name)}</p><p>Создать демонстрационный комплект для юридической экспертизы ${level}? Дополнительные проверочные листы юрист выбирает самостоятельно.</p>`, '<button class="btn" data-action="close-modal">Отмена</button><button class="btn primary" data-action="confirm-receive-stage">Получить тестовый комплект</button>');
       break;
     }
     case 'confirm-receive-stage': {
-      try { const object = objectCases(records).find(object => object.id === state.receiveObject); const next = newPacket(records, {...object, level: state.receiveLevel}); records.push(next); persist(); closeModal(); render(); toast('Комплект добавлен к существующему объекту'); } catch(error) { toast(error.message); }
+      if (!isHead(records, state.actor)) return;
+      try { const object = accessibleObject(state.receiveObject); const next = newPacket(records, {...object, level: state.receiveLevel}); records.push(next); persist(); closeModal(); render(); toast('Комплект добавлен к существующему объекту'); } catch(error) { toast(error.message); }
       break;
     }
     case 'change-head':
@@ -404,17 +431,18 @@ document.addEventListener('click', async event => {
       item.status = 'work'; item.reviewComment = comment; addHistory(item, 'Заключение возвращено юристу', comment, state.actor); persist(); closeModal(); render(); break;
     }
     case 'object-history': {
-      const object = objectCases(records).find(object => object.id === button.dataset.object);
+      const object = accessibleObject(button.dataset.object);
+      if (!object) return;
       const history = Object.values(object.stages).flatMap(item => item.history.map(event => ({ ...event, detail: `Юридическая экспертиза ${item.level}. ${event.detail}` }))).sort((a,b) => b.time.localeCompare(a.time));
       modalShell('История рассмотрения объекта', renderHistory({ history }), '<button class="btn" data-action="close-modal">Закрыть</button>'); break;
     }
-    case 'document-history': modalShell('История заключения', renderHistory(item), '<button class="btn" data-action="close-modal">Закрыть</button>'); break;
+    case 'document-history': if (!item) return; modalShell('История заключения', renderHistory(item), '<button class="btn" data-action="close-modal">Закрыть</button>'); break;
     case 'assign': if (item && state.actor === headOf(item) && ['new','work'].includes(item.status)) openAssign(item); break;
     case 'confirm-assign': { if (!item || state.actor !== headOf(item)) return; try { replaceRecord(assignExpert(item, document.querySelector('#assign-person').value, state.actor)); } catch(error) { toast(error.message); break; } persist(); closeModal(); render(); toast('Исполнитель назначен'); break; }
     case 'directions': if (item && !isReadonly(item)) openDirections(item); break;
     case 'confirm-directions': { if (!item || isReadonly(item)) return; item.directions = [...document.querySelectorAll('input[name="direction"]:checked')].map(el => el.value); addHistory(item, 'Изменены направления проверки', item.directions.map(id => DIRECTIONS[id]).join(', ') || 'Общая правовая оценка'); state.reviewGroup = 'common'; persist(); closeModal(); render(); break; }
     case 'save': persist(true); break;
-    case 'versions': openVersionList(item); break;
+    case 'versions': if (item) openVersionList(item); break;
     case 'return': if (item && !isReadonly(item)) openReturn(item); break;
     case 'confirm-return': { if (!item || isReadonly(item)) return; const errors = assessmentErrors(item); if (errors.length || !findings(item).length) { closeModal(); showErrors(errors); return; } const comment = document.querySelector('#return-comment').value.trim(); item.status = 'rework'; addHistory(item, 'Замечания переданы на доработку', comment || `Замечаний: ${findings(item).length}. Тестовая передача.`); persist(); closeModal(); render(); toast('Комплект переведён на доработку в макете'); break; }
     case 'resubmit': if (item?.status === 'rework') modalShell('Повторная передача документов', '<p>В макете будет создана новая передача комплекта. Предыдущие документы и замечания сохранятся в версиях, а правовая оценка новой передачи начнётся заново.</p><p>Это демонстрация получения исправлений от аудитора.</p>', '<button class="btn" data-action="close-modal">Отмена</button><button class="btn primary" data-action="confirm-resubmit">Получить исправленный комплект</button>'); break;
@@ -428,8 +456,8 @@ document.addEventListener('click', async event => {
     case 'export-result': await downloadConclusionWord(item); break;
     case 'print-word': await printConclusion(item); break;
     case 'export-remarks': exportResult(item, true); break;
-    case 'export-registry': { const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`; const lines = [['Номер экспертизы', 'Объект', 'БИН', 'Мероприятие', 'Уровень', 'Статус', 'Исполнитель', 'Срок'], ...records.filter(i => matches(i)).map(i => [i.id, i.name, i.bin, i.event, levelName(i), STATUS[i.status], i.assigned, date(i.due)])]; download('Реестр-юридических-экспертиз.csv', '\uFEFF' + lines.map(line => line.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8'); break; }
-    case 'download-document': { const p = state.previewDocument; const doc = (p.versionItem || records.find(r => r.id === p.itemId)).documents.find(d => d.id === p.documentId); download(`${doc.title}-фрагмент.txt`, '\uFEFF' + document.querySelector('.doc-preview').innerText); break; }
+    case 'export-registry': { const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`; const lines = [['Номер экспертизы', 'Объект', 'БИН', 'Мероприятие', 'Уровень', 'Статус', 'Исполнитель', 'Срок'], ...availableRecords().filter(i => matches(i)).map(i => [i.id, i.name, i.bin, i.event, levelName(i), STATUS[i.status], i.assigned, date(i.due)])]; download('Реестр-юридических-экспертиз.csv', '\uFEFF' + lines.map(line => line.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8'); break; }
+    case 'download-document': { const p = state.previewDocument; if (!p || !accessibleItem(p.itemId)) return; const doc = (p.versionItem || accessibleItem(p.itemId)).documents.find(d => d.id === p.documentId); if (!doc) return; download(`${doc.title}-фрагмент.txt`, '\uFEFF' + document.querySelector('.doc-preview').innerText); break; }
     case 'help': modalShell('Как работать с юридической экспертизой', '<div class="help-step"><strong>Откройте объект и назначьте юриста</strong><p>Во вкладке «Все объекты» откройте объект. Руководитель назначает юриста отдельно на экспертизу 2 или 3. Затем юрист создаёт заключение. Для демонстрации роль переключается в шапке.</p></div><div class="help-step"><strong>Изучите документы и заполните правовую оценку</strong><p>Выберите направления проверки. По каждому критерию укажите ответ; замечания, нормы НПА и рекомендуемые исправления заполните в колонках «Қазақша» и «На русском».</p></div><div class="help-step"><strong>При необходимости передайте замечания на доработку</strong><p>После тестового получения исправлений можно сравнить документы и прежнюю оценку в версиях.</p></div><div class="help-step"><strong>Оформите результат</strong><p>Заполните общий вывод и направьте заключение на рассмотрение руководителю. Руководитель может вернуть его юристу или завершить экспертизу. Во вкладке «Электронная форма» можно посмотреть заключение, скачать его в Word или распечатать.</p></div><div class="info-note">' + icon('info') + 'Рабочий макет на демонстрационных данных. Подключение ВГА и подписание результата ещё не реализованы.</div>', '<button class="btn primary" data-action="close-modal">Понятно</button>'); break;
   }
 });
@@ -445,7 +473,11 @@ document.addEventListener('input', event => {
 });
 document.addEventListener('change', async event => {
   const el = event.target;
-  if (el.id === 'actor-select') { state.actor = el.value; state.errors = []; render(); return; }
+  if (el.id === 'actor-select') {
+    closeModal();
+    Object.assign(state, { actor: el.value, errors: [], version: 'current', resultView: 'edit', previewDocument: null, actionItem: null, receiveObject: null, printGeneratedAt: null });
+    render(); return;
+  }
   if (el.id === 'conclusion-version') { state.version = el.value; state.errors = []; state.printGeneratedAt = new Date().toISOString(); render(); return; }
   if (el.closest('[data-assignment]')) { updateAssignment(el.closest('[data-assignment]')); return; }
   if (el.id === 'level-filter') { state.level = el.value; render(); return; }
