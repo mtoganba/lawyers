@@ -1,63 +1,57 @@
-import { QUALITY_FORMS, DECISIONS, headOf } from './legal-model.js?v=vga-port-1';
-import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=vga-port-1';
-export { conclusionWord, conclusionFilename } from './print-forms.js?v=vga-port-1';
-export function conclusionPreviewHtml(model, zoom) { return previewHtml(model, zoom).replace('width:816px;min-height:1056px;', 'width:794px;min-height:1123px;'); }
-const KZ={
- quality:'Заң сараптамасы туралы мәліметтер',experts:'Тексеруді жүзеге асыратын тұлғалар',context:'Аудиторлық іс-шара туралы мәліметтер · 1, 3–8-тармақтар',requirements:'Талаптардың сақталуын бағалау · 9, 11–15-тармақтар',coverage:'10. Аудит бағдарламасы мәселелерінің қамтылуы және ашылуы',coverageSummary:'Аудит бағдарламасы мәселелерін қамту бойынша қорытындылар',conclusion:'Қорытындылар',requirementRemarks:'Талаптардың сақталуына қатысты ескертулер',remarks:'Құжаттарға ескертулер',violationsView:'Бұзушылықтар',attachments:'Қосымшалар',
- basis:'2. Заң сараптамасын жүргізу негізі',date:'Сараптаманың басталған күні',level:'Сараптама деңгейі',object:'1. Мемлекеттік аудит объектісінің атауы',legalBasis:'Аудиторлық іс-шараны жүргізудің құқықтық негіздері',purpose:'3. Аудиторлық іс-шараның мақсаты (нысанасы)',type:'4. Мемлекеттік аудит түрі',period:'5. Аудит қамтитын кезең',duration:'6. Аудиторлық іс-шараны жүргізу мерзімдері',group:'7. Мемлекеттік аудит тобының құрамы',responsible:'Аудиторлық іс-шараға жауапты тұлға',objects:'8. Аудитпен қамтылған объектілер тізбесі',
- compliance:'9. Аудиторлық іс-шараның дайындық кезеңіне қойылатын талаптардың сақталуы',formCompliance:'11. Аудиторлық құжаттардың нысаны мен құрылымының белгіленген талаптарға сәйкестігі',counter:'12. Үстеме тексеруді жүргізу негіздерінің сақталуы',timeliness:'13. Құжаттар жобаларын объект басшылығына танысуға уақтылы жіберу',measures:'14. Қаржылық бақылаудың ден қою шараларының негізділігі және уақтылығы',recognition:'15. Қаржылық бұзушылықтар сомаларын қалпына келтіру және өтеу жөніндегі шараларды растайтын құжаттарды тану',
- indicator:'Мемлекеттік аудит көрсеткіші',question:'Аудит бағдарламасы мәселесінің нөмірі және атауы',reimbursement:'Өтелуге тиіс, мың теңге',restoration:'Қалпына келтірілуге тиіс, мың теңге',procedural:'Рәсімдік бұзушылықтар, мың теңге',paragraph:'Бұзушылық тармағының нөмірі',assessment:'Мемлекеттік аудитор тұжырымдарының негізділігін бағалау',violationId:'Тізілімдегі бұзушылық',npa:'Нормативтік құқықтық актінің бабы, тармағы және тармақшасы',decision:'Тұжырымдар бойынша шешім',text:'Қорытындылар мен ұсынымдар',document:'Құжат',version:'Құжат нұсқасы',remark:'Ескерту',recommendation:'Ұсыным'
-};
-const decisionKz={'Без замечаний':'Сәйкес келеді','С замечаниями':'Ескертпелермен сәйкес келеді','Не соответствуют':'Сәйкес келмейді'};
-export const labelFor=(section,field,kz)=>kz?(KZ[field?.key||section.key]||field?.label||section.title):(field?.label||section.title);
-const fmt=x=>x?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Oral'}).format(new Date(x.includes('T')?x:x+'T12:00:00+05:00')):'—';
+import { CATEGORIES, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=registry-form-1';
+import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-form-1';
+import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=registry-form-1';
+export { conclusionWord, conclusionFilename } from './print-forms.js?v=registry-form-1';
+
+export function conclusionPreviewHtml(model,zoom){
+ let html=previewHtml(model,zoom);
+ if(!model.registryTemplate)return html.replace('width:816px;min-height:1056px;','width:794px;min-height:1123px;');
+ return html.replace('width:816px;min-height:1056px;padding:76px 76px 76px 94px;','width:1123px;min-height:794px;padding:40px 76px;').replace('</style>',`@page{size:A4 landscape;margin:10mm 20mm}.legal-document{font-size:10pt}.legal-document h1{font-size:12pt;margin-bottom:3pt}.legal-document p{margin-bottom:5pt}.legal-document table{font-size:10pt;line-height:1.05;margin:8pt 0}.legal-document th,.legal-document td{border-color:#000;padding:3pt;vertical-align:top}.legal-document th{background:white}.legal-document tr{break-inside:auto}</style>`);
+}
+const fmt=value=>value?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Oral'}).format(new Date(value.includes('T')?value:value+'T12:00:00+05:00')):'—';
 export function printModel(item,version,language='ru'){
- const kz=language==='kz',empty=kz?'Толтырылмаған':'Не заполнено',blocks=[];
- const p=(text,extra={})=>blocks.push({type:'paragraph',text:String(text??''),...extra});
- const field=(label,text)=>blocks.push({type:'field',label,text:String(text||empty)});
- const h=text=>blocks.push({type:'heading',text});
- const table=(columns,rows,widths)=>blocks.push({type:'table',columns,rows:rows.map(r=>r.map(x=>String(x??''))),widths});
- p(version.status==='Активный'?(kz?'Сақталған нәтиже · демонстрация':'Сохранённый результат · демонстрация'):(kz?'Жоба · демонстрация':'Проект · демонстрация'),{align:'right',size:11});
- p(kz?'Бекітемін (демонстрация)':'Утверждаю (демонстрация)',{align:'right',bold:true});
- p(version.headMark?.by||version.route?.head||version.head||headOf(item),{align:'right'});p(version.headMark?fmt(version.headMark.at):'«___» __________ 20___',{align:'right'});
- p(kz?'Заң сараптамасының қорытындысы':'Юридическое заключение',{style:'Title',align:'center'});
- p((kz?'Заң сараптамасы ':'Юридическая экспертиза ')+item.level+' · '+item.id,{align:'center',bold:true});
- p((kz?'Нұсқа №':'Версия №')+version.number+' · '+(kz?'Демонстрациялық құжат. Нақты ЭЦҚ жоқ.':'Демонстрационный документ. Реальная ЭЦП не применяется.'),{align:'center',size:10});
- for(const section of QUALITY_FORMS[item.level].sections){
-  if(['corrections','violationsView','remarks','requirementRemarks'].includes(section.key))continue;
-  if(section.view==='qualityExpert'){h(labelFor(section,null,kz));field(kz?'Заңгер':'Ответственный юрист',version.owner||item.assigned);field(kz?'Лауазымы':'Должность',kz?'Заңгер':'Юрист');continue;}
-  h(labelFor(section,null,kz));
-  if(section.key==='coverage'){
-   const rows=(version.values.coverage||[]).map(r=>[
-    [r.indicator,r.question,(kz?'Тармақ: ':'Пункт: ')+(r.paragraph||'—'),(kz?'НҚА: ':'НПА: ')+(r[kz?'npaKz':'npaRu']||empty),(kz?'Бағалау: ':'Оценка: ')+(r[kz?'assessmentKz':'assessmentRu']||empty)].filter(Boolean).join('\n'),
-    r.reimbursement??'—',r.restoration??'—',r.procedural??'—']);
-   if(rows.length)table(kz?['Көрсеткіш, мәселе, құқықтық бағалау','Өтеу, мың тг','Қалпына келтіру, мың тг','Рәсімдік, мың тг']:['Показатель, вопрос, правовая оценка','Возмещение, тыс. тг','Восстановление, тыс. тг','Процедурные, тыс. тг'],rows,[5000,1500,1500,1688]);
-   else p(kz?'Жазбалар жоқ.':'Записи отсутствуют.');
-   continue;
-  }
-  for(const f of section.fields){
-   if(f.hidden)continue;const values=version.values[section.key]||{};
-   let value=f.type==='bilingual'?values[f.key+(kz?'Kz':'Ru')]:values[f.key];
-   if(kz && section.key==='context')value=values[f.key+'Kz']||value;
-   if(f.key==='basis'&&kz)value=values.basisKz||f.choices?.find(c=>c.value===value)?.kz||empty;
-   if(f.key==='level')value=(kz?'Заң сараптамасы ':'Юридическая экспертиза ')+item.level;
-   if(f.key==='decision')value=(kz?decisionKz:DECISIONS)[value]||empty;
-   if(f.type==='date')value=fmt(value);
-   field(labelFor(section,f,kz),value);
-  }
- }
- if(version.values.requirementRemarks.present || version.values.remarks.length){
-  h(kz?KZ.remarks:'Замечания к документам');
-  for(const [i,r]of version.values.remarks.entries()){
-   p(String(i+1)+'. '+(r.document||empty)+' · '+(kz?'Нұсқа ':'Версия ')+(r.version||'—'),{bold:true});
-   field(kz?KZ.remark:'Замечание',r[kz?'remarkKz':'remarkRu']);
-   field(kz?KZ.recommendation:'Рекомендация',r[kz?'recommendationKz':'recommendationRu']);
+ if(version.formVersion!==2)return vgaPrintModel(item,version,language);
+ const kz=language==='kz',empty=kz?'Толтырылмаған':'Не заполнено',v=version.values,blocks=[];
+ const text=(ru,kzText)=>kz?kzText:ru;
+ const languageValue=(object,key)=>String(object?.[key+(kz?'Kz':'Ru')]||'').trim()||empty;
+ const p=(content,extra={})=>blocks.push({type:'paragraph',text:content,...extra});
+ p(text('Юридическое заключение','Заң сараптамасының қорытындысы'),{style:'Title',align:'center',size:12,bold:true});
+ p(item.level===2?text('к Аудиторскому отчету, реестру выявленных нарушений по результатам аудиторского мероприятия','Аудиторлық іс-шара нәтижелері бойынша аудиторлық есепке, анықталған бұзушылықтар тізіліміне'):text('к Аудиторскому заключению и предписанию по результатам аудиторского мероприятия','Аудиторлық іс-шара нәтижелері бойынша аудиторлық қорытынды мен нұсқамаға'),{align:'center',size:12,bold:true});
+ p(text('Юридическая экспертиза ','Заң сараптамасы ')+item.level+', '+item.id+', '+text('версия №','№ нұсқа ')+version.number,{align:'center',size:9});
+ const full=(content,extra={})=>({text:content,span:5,...extra});
+ const headers=[
+  text('Описание нарушения по реестру (ссылка на проект аудиторского отчета, аудиторский отчет встречной проверки)','Тізілім бойынша бұзушылықтың сипаттамасы (аудиторлық есеп жобасына, үстеме тексерудің аудиторлық есебіне сілтеме)'),
+  text('Правильность квалификации по разделу реестра (финансовые, процедурные, иные)','Тізілім бөлімі бойынша саралаудың дұрыстығы (қаржылық, рәсімдік, өзге)'),
+  text('Правильность применения законодательства и ссылок на конкретные нормы правовых актов при квалификации','Саралау кезінде заңнаманы және құқықтық актілердің нақты нормаларына сілтемелерді қолданудың дұрыстығы'),
+  text('Наличие и полнота документов, подтверждающих нарушение','Бұзушылықты растайтын құжаттардың болуы және толықтығы'),
+  text('Правильность применения ссылок на статьи КоАП (при наличии признаков состава административного правонарушения с указанием целесообразности направления в уполномоченные органы)','ӘҚБтК баптарына сілтемелерді қолданудың дұрыстығы (әкімшілік құқық бұзушылық құрамының белгілері болған кезде уәкілетті органдарға жіберудің орындылығын көрсете отырып)')
+ ];
+ const rows=[
+  {header:true,cells:[full(text('Наименование (цель) аудиторского мероприятия: ','Аудиторлық іс-шараның атауы (мақсаты): ')+languageValue(v.context,'purpose'),{bold:true})]},
+  {header:true,cells:[full(text('Наименование объекта: ','Объектінің атауы: ')+languageValue(v.context,'object'),{bold:true})]},
+  {header:true,cells:[full(text('Правовая оценка выявленных нарушений (по реестру)','Анықталған бұзушылықтарды құқықтық бағалау (тізілім бойынша)'),{bold:true,align:'center'})]},
+  {header:true,cells:[{text:headers[0],rowSpan:2,bold:true,align:'center'},{text:text('Выводы о характере нарушения','Бұзушылықтың сипаты туралы қорытындылар'),span:4,bold:true,align:'center'}]},
+  {header:true,cells:headers.slice(1).map(label=>({text:label,bold:true,align:'center'}))}
+ ];
+ const lookup=(key,value)=>choiceLabel(REGISTRY_FIELDS.find(f=>f.key===key),value,language)||empty;
+ let number=0;
+ for(const category of CATEGORIES){
+  rows.push({keepNext:true,cells:[full(category[language],{bold:true,italic:true,align:'center'})]});
+  const matches=(v.registryAssessments||[]).filter(r=>r.category===category.value);
+  if(!matches.length)rows.push({cells:['','','','','']});
+  for(const row of matches){
+   rows.push({cells:[String(++number)+'. '+languageValue(row,'description'),lookup('qualification',row.qualification)+'\n'+text('Вид: ','Түрі: ')+lookup('kind',row.kind),lookup('legislation',row.legislation),lookup('evidence',row.evidence),row.administrative?lookup('administrative',row.administrative):'—']});
   }
  }
- h(kz?'Қаралған құжаттар':'Документы на экспертизе');
- const names={'Аудиторский отчёт':'Аудиторлық есеп','Реестр нарушений':'Бұзушылықтар тізілімі','Аудиторские доказательства':'Аудиторлық дәлелдемелер','Аудиторское заключение':'Аудиторлық қорытынды','Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама'};
- table(kz?['Құжат','Нөмірі','Нұсқа']:['Документ','Номер','Версия'],version.sources.map(d=>[kz?names[d.title]||d.title:d.title,d.number,d.version]),[4400,3800,1488]);
- if(version.attachments.length){h(kz?KZ.attachments:'Вложения');version.attachments.forEach(f=>p(f.name));}
- field(kz?'Қалыптастырылған күні':'Дата формирования',fmt(new Date().toISOString()));
- return {id:item.id,level:item.level,language,page:{width:11906,height:16838,contentWidth:9354},title:kz?'Заң сараптамасының қорытындысы':'Юридическое заключение',draft:version.status!=='Активный',blocks};
+ rows.push({cells:[full(text('ВЫВОДЫ И РЕКОМЕНДАЦИИ ПО РЕЕСТРУ:','ТІЗІЛІМ БОЙЫНША ҚОРЫТЫНДЫЛАР МЕН ҰСЫНЫМДАР:')+'\n'+languageValue(v.conclusion,'text'))]});
+ blocks.push({type:'table',widths:[4219,2551,2551,2693,3120],tableRows:rows,fontSize:10,padding:3,borderColor:'000000'});
+ const decisions=kz?{'Без замечаний':'Сәйкес келеді','С замечаниями':'Ескертпелермен сәйкес келеді','Не соответствуют':'Сәйкес келмейді'}:{'Без замечаний':'Соответствуют','С замечаниями':'Соответствуют с замечаниями','Не соответствуют':'Не соответствуют'};
+ p(text('Решение по выводам: ','Тұжырымдар бойынша шешім: ')+(decisions[v.conclusion.decision]||empty),{size:10});
+ for(const [index,row]of (v.remarks||[]).entries()){
+  p(text('Замечание к документам ','Құжаттарға ескерту ')+(index+1)+': '+languageValue(row,'remark'),{size:10});
+  if(row.recommendationRu||row.recommendationKz)p(text('Рекомендация: ','Ұсыным: ')+languageValue(row,'recommendation'),{size:10});
+ }
+ p(text('Юрист: ','Заңгер: ')+(version.owner||item.assigned)+'; '+text('дата начала экспертизы: ','сараптаманың басталған күні: ')+fmt(v.quality.date),{size:9});
+ p((version.status==='Активный'?text('Сохранённая редакция. ','Сақталған нұсқа. '):text('Проект. ','Жоба. '))+text('Демонстрационный документ. Реальная ЭЦП не применяется.','Демонстрациялық құжат. Нақты ЭЦҚ қолданылмайды.'),{size:9});
+ return {id:item.id,level:item.level,language,title:text('Юридическое заключение','Заң сараптамасының қорытындысы'),draft:version.status!=='Активный',registryTemplate:true,page:{width:16838,height:11906,contentWidth:14570,margin:{top:567,bottom:567,left:1134,right:1134}},printStyle:{bodySize:20,titleSize:24,tableSize:20},blocks};
 }

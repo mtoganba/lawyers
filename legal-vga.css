@@ -426,3 +426,14 @@ main#main { padding:24px 25px 40px; }
 #modal .archive-frame { width:100%;height:55vh;min-height:350px;border:1px solid var(--line); }
 @media(max-width:1000px) { .legal-vga .qc-stage .qc-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .legal-vga .qc-stage .qc-facts { grid-template-columns:minmax(0,1fr); } }
+/* One registry violation is one independent assessment. */
+.legal-vga .registry-violation { border:1px solid #d8e0eb;border-left:4px solid #e9aa68;background:#fff;margin:18px 0 22px;padding:20px; }
+.legal-vga .registry-violation .record-top { padding-bottom:14px;border-bottom:1px solid var(--line-soft); }
+.legal-vga .registry-violation .record-top h4 { font-size:16px; }
+.legal-vga .violation-category { margin-top:8px;line-height:1.6;color:var(--muted);font-size:13px; }
+.legal-vga .registry-violation .info span { display:block;margin-bottom:6px; }
+.legal-vga .registry-violation .read-value { font-weight:500;line-height:1.6; }
+.legal-vga .source-data-note { font-size:12px;margin-top:15px; }
+#modal .row-step { line-height:1.6;margin-bottom:18px;color:var(--muted); }
+#modal .selected-category-label { display:block;line-height:1.6;color:var(--muted);margin-top:5px; }
+#modal .field-label { line-height:1.55; }

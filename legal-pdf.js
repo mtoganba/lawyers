@@ -1,3 +1,4 @@
+import { tableGrid } from './print-table.js?v=registry-form-1';
 // Searchable A4 PDF generated from the same RU/KZ model as Word.
 // Liberation Serif is embedded unchanged; see LIBERATION-LICENSE.txt.
 const encoder = new TextEncoder();
@@ -80,7 +81,8 @@ export async function conclusionPdf(model, fonts) {
     }
     return result;
   }
-  const pages = [[]], W = 595.28, H = 841.89, L = 70.9, R = 56.7, TOP = 56.7, BOTTOM = 60;
+  const margin=model.page?.margin;
+  const pages = [[]], W = model.page?.width/20||595.28, H = model.page?.height/20||841.89, L = margin?.left/20||70.9, R = margin?.right/20||56.7, TOP = margin?.top/20||56.7, BOTTOM = Math.max(margin?.bottom/20||60,48);
   const width = W - L - R;
   let y = TOP;
   const page = () => pages.at(-1);
@@ -118,6 +120,7 @@ export async function conclusionPdf(model, fonts) {
     y += after;
   }
   function table(block) {
+    if(block.tableRows){registryTable(block);return;}
     const ratios = block.widths || block.columns.map(() => 1), sum = ratios.reduce((a, b) => a + b, 0);
     const widths = ratios.map(n => width * n / sum), lineHeight = 12.5, pad = 5;
     function row(cells, bold, continuation = false) {
@@ -143,13 +146,61 @@ export async function conclusionPdf(model, fonts) {
     for (const cells of block.rows) row(cells, false);
     y += 8;
   }
+  function registryTable(block){
+    const fontSize=block.fontSize||10,lineHeight=fontSize*1.1,pad=block.padding||3,total=block.widths.reduce((a,b)=>a+b,0);
+    const widths=block.widths.map(n=>width*n/total),rows=tableGrid(block);
+    const xFor=column=>L+widths.slice(0,column).reduce((a,b)=>a+b,0);
+    for(const row of rows)for(const cell of row.cells){
+      cell.width=widths.slice(cell.column,cell.column+cell.span).reduce((a,b)=>a+b,0);
+      cell.lines=lines(cell.text,cell.width-pad*2,fontSize,cell.bold);
+    }
+    const heights=rows.map(row=>Math.max(lineHeight+pad*2,...row.cells.filter(c=>c.rowSpan===1).map(c=>c.lines.length*lineHeight+pad*2)));
+    rows.forEach((row,index)=>row.cells.filter(c=>c.rowSpan>1).forEach(cell=>{
+      const current=heights.slice(index,index+cell.rowSpan).reduce((a,b)=>a+b,0),needed=cell.lines.length*lineHeight+pad*2;
+      if(needed>current)heights[index+cell.rowSpan-1]+=needed-current;
+    }));
+    let headerCount=rows.findIndex(r=>!r.header);if(headerCount<0)headerCount=rows.length;
+    const headerHeight=heights.slice(0,headerCount).reduce((a,b)=>a+b,0);
+    if(headerHeight>H-TOP-BOTTOM-40)throw Error('Заголовок печатной таблицы слишком велик. Сократите цель аудита или наименование объекта.');
+    function cellSegment(cell,top,height,start=0,count=cell.lines.length){
+      const x=xFor(cell.column);
+      page().push(`q 1 1 1 rg 0 0 0 RG 0.4 w ${number(x)} ${number(H-top-height)} ${number(cell.width)} ${number(height)} re B Q`);
+      cell.lines.slice(start,start+count).forEach((line,j)=>{
+        const measured=faces[cell.bold?1:0].width(line,fontSize);
+        draw(line,cell.align==='center'?x+(cell.width-measured)/2:cell.align==='right'?x+cell.width-pad-measured:x+pad,top+pad+j*lineHeight,fontSize,cell.bold);
+      });
+    }
+    function header(){
+      for(let n=0;n<headerCount;n++){
+        for(const cell of rows[n].cells)cellSegment(cell,y,heights.slice(n,n+cell.rowSpan).reduce((a,b)=>a+b,0));
+        y+=heights[n];
+      }
+    }
+    function pageWithHeader(){nextPage();header();}
+    ensure(headerHeight+35);header();
+    for(let n=headerCount;n<rows.length;n++){
+      const row=rows[n],count=Math.max(...row.cells.map(c=>c.lines.length));
+      if(row.keepNext&&y+heights[n]+Math.min(heights[n+1]||20,35)>H-BOTTOM)pageWithHeader();
+      if(heights[n]<=H-TOP-BOTTOM-headerHeight&&y+heights[n]>H-BOTTOM)pageWithHeader();
+      let start=0;
+      while(start<count){
+        let capacity=Math.floor((H-BOTTOM-y-pad*2)/lineHeight);
+        if(capacity<1){pageWithHeader();capacity=Math.floor((H-BOTTOM-y-pad*2)/lineHeight);}
+        const take=Math.min(count-start,capacity),height=take*lineHeight+pad*2;
+        for(const cell of row.cells)cellSegment(cell,y,height,start,take);
+        y+=height;start+=take;
+        if(start<count)pageWithHeader();
+      }
+    }
+    y+=8;
+  }
   for (const block of model.blocks) {
     if (block.type === 'table') table(block);
     else if (block.type === 'heading') paragraph(block.text, { bold: true, before: 10, after: 7, keepNext: true });
     else if (block.type === 'field') {
       paragraph(block.label + ':', { bold: true, after: 2, keepNext: true });
       paragraph(block.text);
-    } else paragraph(block.text, { size: block.style === 'Title' ? 14 : block.size || 12, bold: block.bold || block.style === 'Title', align: block.align, before: block.style === 'Title' ? 14 : 0 });
+    } else paragraph(block.text, { size: block.size || (block.style === 'Title' ? 14 : 12), bold: block.bold || block.style === 'Title', align: block.align, before: block.style === 'Title' ? (model.registryTemplate?0:14) : 0 });
   }
   pages.forEach((commands, i) => {
     const footer = `${i + 1} / ${pages.length}`, size = 9;

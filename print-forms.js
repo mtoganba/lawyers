@@ -1,4 +1,5 @@
 import { STATUS, ANSWERS, OUTCOMES, questionGroups, progress, findings } from './core.js?v=no-final-summary-1';
+import { tableGrid } from './print-table.js?v=registry-form-1';
 
 const clean = value => String(value ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/\r\n?/g, '\n');
 const valueOr = (value, fallback = 'Не указано') => clean(value).trim() || fallback;
@@ -132,6 +133,11 @@ export function conclusionHtml(model) {
     if (block.type === 'field') return `<p><strong>${escapeHtml(block.label)}:</strong> ${escapeHtml(block.text).replaceAll('\n', '<br>')}</p>`;
     if (block.type === 'table') {
       const total = block.widths.reduce((sum, width) => sum + width, 0);
+      if(block.tableRows){
+        const rows=tableGrid(block),headerCount=rows.findIndex(r=>!r.header);
+        const renderRows=part=>part.map(row=>`<tr>${row.cells.map(cell=>`<${row.header?'th':'td'} colspan="${cell.span}" rowspan="${cell.rowSpan}" style="text-align:${cell.align||'left'};font-weight:${cell.bold?'bold':'normal'};font-style:${cell.italic?'italic':'normal'}">${escapeHtml(cell.text).replaceAll('\n','<br>')}</${row.header?'th':'td'}>`).join('')}</tr>`).join('');
+        return `<table><colgroup>${block.widths.map(w=>`<col style="width:${w/total*100}%">`).join('')}</colgroup><thead>${renderRows(rows.slice(0,headerCount))}</thead><tbody>${renderRows(rows.slice(headerCount))}</tbody></table>`;
+      }
       return `<table><colgroup>${block.widths.map(width => `<col style="width:${width / total * 100}%">`).join('')}</colgroup><thead><tr>${block.columns.map(name => `<th scope="col">${escapeHtml(name)}</th>`).join('')}</tr></thead><tbody>${block.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell).replaceAll('\n', '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     }
     const tag = block.style === 'Title' ? 'h1' : 'p';
@@ -172,11 +178,16 @@ let enginePromise;
 export async function conclusionWord(model) {
   enginePromise ||= import('./docx-9.6.1.js').then(module => module.default);
   const engine = await enginePromise;
-  const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, TableLayoutType, AlignmentType, BorderStyle, VerticalAlign, Packer } = engine;
+  const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, TableLayoutType, AlignmentType, BorderStyle, VerticalAlign, PageOrientation, Packer } = engine;
   const runs = (text, options = {}) => clean(text).split('\n').map((line, index) => new TextRun({ text: line, ...(index ? { break: 1 } : {}), font: 'Times New Roman', color: '000000', ...options }));
   const alignments = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT };
   const children = model.blocks.map(block => {
     if (block.type === 'table') {
+      if(block.tableRows){
+        const contentWidth=model.page.contentWidth,total=block.widths.reduce((a,b)=>a+b,0),widths=block.widths.map(w=>Math.round(w*contentWidth/total));
+        const border={style:BorderStyle.SINGLE,size:4,color:block.borderColor||'000000'};
+        return new Table({width:{size:contentWidth,type:WidthType.DXA},columnWidths:widths,layout:TableLayoutType.FIXED,borders:{top:border,bottom:border,left:border,right:border,insideHorizontal:border,insideVertical:border},rows:tableGrid(block).map(row=>new TableRow({tableHeader:!!row.header,cantSplit:!!row.header,children:row.cells.map(cell=>new TableCell({columnSpan:cell.span,rowSpan:cell.rowSpan,width:{size:widths.slice(cell.column,cell.column+cell.span).reduce((a,b)=>a+b,0),type:WidthType.DXA},verticalAlign:VerticalAlign.TOP,margins:{top:60,bottom:60,left:80,right:80},children:[new Paragraph({alignment:alignments[cell.align||'left'],keepNext:!!row.keepNext,spacing:{after:0,line:220},children:runs(cell.text,{size:(block.fontSize||10)*2,bold:!!cell.bold,italics:!!cell.italic})})]}))}))});
+      }
       const border = { style: BorderStyle.SINGLE, size: 6, color: 'D9D9D9' };
       return new Table({
         width: { size: model.page?.contentWidth || 9688, type: WidthType.DXA }, columnWidths: block.widths.map(w => Math.round(w * (model.page?.contentWidth || 9688) / block.widths.reduce((a, b) => a + b, 0))), layout: TableLayoutType.FIXED,
@@ -199,13 +210,13 @@ export async function conclusionWord(model) {
   const document = new Document({
     creator: 'SAQ', title: model.title, description: COPY[model.language || 'ru'].subtitle(model.level),
     styles: {
-      default: { document: { run: { font: 'Times New Roman', size: 24, color: '000000' }, paragraph: { spacing: { after: 100, line: 276 } } } },
+      default: { document: { run: { font: 'Times New Roman', size: model.printStyle?.bodySize||24, color: '000000' }, paragraph: { spacing: { after: 100, line: 276 } } } },
       paragraphStyles: [
-        { id: 'Title', name: 'Title', basedOn: 'Normal', next: 'Normal', run: { font: 'Times New Roman', size: 28, bold: true, color: '000000' }, paragraph: { spacing: { after: 240 }, alignment: AlignmentType.CENTER } },
+        { id: 'Title', name: 'Title', basedOn: 'Normal', next: 'Normal', run: { font: 'Times New Roman', size: model.printStyle?.titleSize||28, bold: true, color: '000000' }, paragraph: { spacing: { after: model.registryTemplate?60:240 }, alignment: AlignmentType.CENTER } },
         { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', run: { font: 'Times New Roman', size: 24, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120 }, keepNext: true } }
       ]
     },
-    sections: [{ properties: { page: { size: { width: model.page?.width || 12240, height: model.page?.height || 15840 }, margin: { top: 1134, right: 1134, bottom: 1134, left: 1418 } } }, children }]
+    sections: [{ properties: { page: { size: { width: (model.registryTemplate?model.page.height:model.page?.width) || 12240, height: (model.registryTemplate?model.page.width:model.page?.height) || 15840,...(model.registryTemplate?{orientation:PageOrientation.LANDSCAPE}:{}) }, margin: model.page?.margin||{ top: 1134, right: 1134, bottom: 1134, left: 1418 } } }, children }]
   });
   return Packer.toBlob(document);
 }

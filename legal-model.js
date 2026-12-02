@@ -1,6 +1,6 @@
 import { STAFF, seedData, expertiseDocuments } from './core.js?v=no-final-summary-1';
-import { QUALITY_FORMS } from './legal-schema.js?v=vga-port-1';
-export { QUALITY_FORMS };
+import { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=registry-form-1';
+export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD, 'Касымова Дана Ерлановна'];
 export const ACTORS = [...HEADS.map(name => ({ name, role: 'Руководитель юридической экспертизы' })), ...STAFF.map(name => ({ name, role: 'Юрист' }))];
@@ -25,21 +25,54 @@ export const sourceChanged = item => Boolean(latest(item) && JSON.stringify(late
 const blankValues = item => ({
  quality:{basis:'',basisKz:'',date:item.received || new Date().toISOString().slice(0,10),level:String(item.level),receivedAt:item.received||''},
  context:{object:item.name,objectKz:item.nameKz||'',legalBasis:item.legalBasis||'',purpose:item.purpose||'',type:item.auditType||'Аудит соответствия',period:item.auditPeriod||'',duration:item.auditDuration||'',group:(item.auditGroup||[item.auditor]).map(x=>typeof x==='string'?x:x.name).filter(Boolean).join('; '),responsible:item.auditor||'',objects:item.name},
- requirements:{},coverage:[],coverageSummary:{},conclusion:{decision:'',textRu:'',textKz:''},requirementRemarks:{present:false},remarks:[],corrections:[]
+ requirements:{},coverage:[],coverageSummary:{},registryAssessments:[],conclusion:{decision:'',textRu:'',textKz:''},requirementRemarks:{present:false},remarks:[],corrections:[]
 });
+export function auditPurpose(item){
+ const saved=latest(item)?.values.context;
+ if(!String(item.purpose||'').trim())item.purpose=saved?.purposeRu||saved?.purpose||'';
+ if(!item.purpose){
+  const efficiency=(item.event||'').includes('ЭА');
+  item.purpose=efficiency?'Оценка эффективности использования бюджетных средств и активов.':'Оценка соблюдения законодательства при использовании бюджетных средств и активов.';
+  item.purposeKz=efficiency?'Бюджет қаражаты мен активтерді пайдалану тиімділігін бағалау.':'Бюджет қаражаты мен активтерді пайдалану кезінде заңнаманың сақталуын бағалау.';
+  item.purposeDemo=true;
+ }
+ item.purposeKz ||= saved?.purposeKz||'';
+ return item;
+}
+function registryValues(item,values){
+ const next=clone(values),context=next.context||{};
+ next.context={...context,objectRu:context.objectRu||context.object||item.name,objectKz:context.objectKz||item.nameKz||item.name,purposeRu:context.purposeRu||context.purpose||item.purpose,purposeKz:context.purposeKz||item.purposeKz||''};
+ next.registryAssessments ||= [];
+ return next;
+}
+function upgradeForms(item){
+ auditPurpose(item);
+ for(const v of item.vga.revisions){
+  if(v.formVersion===2)continue;
+  if(DRAFTS.includes(v.status)&&!v.expertMark&&!v.headMark&&!v.route){
+   if(!v.formVersion&&(v.values.quality.basis||['legalBasis','type','period','duration','group','responsible','objects'].some(k=>v.values.context?.[k])||Object.values(v.values.requirements||{}).some(Boolean)||v.values.coverage?.length||Object.values(v.values.coverageSummary||{}).some(Boolean))){
+    item.vga.archivedConclusions.push({label:'Форма до перехода к оценке по реестру',revisions:[{...clone(v),formVersion:1}]});
+   }
+   v.values=registryValues(item,v.values);v.formVersion=2;
+  }else v.formVersion=1;
+ }
+ item.vga.schemaVersion=2;
+ return item;
+}
 const event = (item, text, detail, actor, now) => {
  const e={time:now,action:text,detail:detail||'',author:actor};
  item.history.unshift(e); if(latest(item)) latest(item).history.unshift(clone(e));
 };
 const revision = (item, values, actor, now, status='Открыто') => ({
- number:(latest(item)?.number || 0)+1,status,values:clone(values),owner:actor,head:headOf(item),createdAt:now,
+ number:(latest(item)?.number || 0)+1,status,formVersion:2,values:registryValues(auditPurpose(item),values),owner:actor,head:headOf(item),createdAt:now,
  sources:clone(item.documents),attachments:[],history:[],expertMark:null,headMark:null,route:null
 });
 export function migrateRecords(input) {
  return clone(input).filter(item=>[2,3].includes(Number(item.level))).map(item=>{
   item.level=Number(item.level); item.documents=expertiseDocuments(item);
   item.head ||= HEAD; item.history ||= []; item.versions ||= []; item.documents.forEach(doc=>{doc.history ||= [];});
-  if(item.vga?.schemaVersion===1) return item;
+  if([1,2].includes(item.vga?.schemaVersion)) return upgradeForms(item);
+  auditPurpose(item);
   const values=blankValues(item);
   const oldIssues=Object.entries(item.assessments||{}).filter(([,a])=>a.answer==='issue');
   values.remarks=oldIssues.map(([key,a],i)=>({id:'legacy-'+key,document:'Комплект этапа',version:String(item.documents[0]?.version||1),remarkRu:a.comment||'',remarkKz:a.commentKz||'',recommendationRu:[a.npa,a.recommendation].filter(Boolean).join('\n'),recommendationKz:[a.npaKz,a.recommendationKz].filter(Boolean).join('\n'),legacyCriterion:key}));
@@ -50,13 +83,13 @@ export function migrateRecords(input) {
   const created=Boolean(item.conclusionCreated || Object.keys(item.assessments||{}).length || item.result?.outcome || item.result?.text || item.result?.textKz || ['completed','review','rework'].includes(item.status));
   if(created){
    const v=revision(item,values,item.assigned,item.received+'T10:00:00+05:00',item.status==='completed'?'Активный':item.status==='review'?'На доработке':'Открыто');
-   v.attachments=clone(item.result?.attachments||[]);v.history=clone(item.history);v.legacy=true; item.vga.revisions.push(v);
+   v.attachments=clone(item.result?.attachments||[]);v.history=clone(item.history);v.legacy=true;if(item.status==='completed')v.formVersion=1; item.vga.revisions.push(v);
    for(const old of item.versions){
     item.vga.archivedConclusions.push({label:'Прежняя передача '+old.number,legacy:clone(old)});
    }
    if(item.status==='review') event(item,'Форма перенесена из прежнего макета','Данные сохранены. Для нового маршрута требуется демонстрационное подписание.',item.assigned,new Date().toISOString());
   }
-  return item;
+  return upgradeForms(item);
  });
 }
 export const initialRecords = () => migrateRecords(seedData());
@@ -69,18 +102,19 @@ export function alignValues(values) {
 export function errorsFor(item,values=latest(item)?.values) {
  if(!values)return [{path:'',message:'Сначала создайте заключение.'}];
  const errors=[];
- for(const section of QUALITY_FORMS[item.level].sections){
+ for(const section of schemaFor(item.level,latest(item)).sections){
   if(section.view || section.key==='corrections')continue;
   const rows=section.collection?(values[section.key]||[]):[values[section.key]||{}];
   for(let i=0;i<rows.length;i++)for(const f of section.fields){
    if(f.hidden || f.readOnly || !f.required)continue;
-   const value=rows[i][f.type==='bilingual'?f.key+'Ru':f.key];
-   if(value==null || String(value).trim()==='')errors.push({path:section.key+(section.collection?'.'+i:'')+'.'+f.key,message:'Заполните «'+f.label+'».'});
+   if(!fieldComplete(f,rows[i]))errors.push({path:section.key+(section.collection?'.'+i:'')+'.'+f.key,message:'Заполните «'+f.label+'».'});
   }
  }
  if(!DECISIONS[values.conclusion.decision]) errors.push({path:'conclusion.decision',message:'Выберите решение по выводам.'});
- if(values.conclusion.decision==='С замечаниями' && !values.remarks.length)errors.push({path:'remarks',message:'Добавьте хотя бы одно замечание к документам.'});
- for(let i=0;i<values.coverage.length;i++)for(const k of ['reimbursement','restoration','procedural']){
+ if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length)errors.push({path:'registryAssessments',message:'Добавьте нарушение по реестру или замечание к документам.'});
+ for(const [index,row]of (values.registryAssessments||[]).entries())for(const e of registryRowErrors(row))if(!errors.some(x=>x.path==='registryAssessments.'+index+'.'+e.key))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:e.message});
+ if(values.conclusion.decision==='Без замечаний'&&(values.registryAssessments||[]).some(hasNegativeAssessment))errors.push({path:'conclusion.decision',message:'В оценке по реестру есть несоответствия. Уточните решение по выводам.'});
+ if(latest(item)?.formVersion===1)for(let i=0;i<values.coverage.length;i++)for(const k of ['reimbursement','restoration','procedural']){
   const v=values.coverage[i][k];if(v!==''&&v!=null&&(!Number.isFinite(Number(v))||Number(v)<0))errors.push({path:'coverage.'+i+'.'+k,message:'Сумма должна быть неотрицательным числом.'});
  }
  return errors;
@@ -122,7 +156,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
  }else if(kind==='save'){
   assert(editable(item,actor),'Эта редакция доступна только для чтения.');
   const values=alignValues(data.values);values.quality.level=String(item.level);
-  if(item.level===2){values.requirements.recognitionRu=v.values.requirements.recognitionRu||'';values.requirements.recognitionKz=v.values.requirements.recognitionKz||'';}
+  if(v.formVersion===2){values.context=clone(v.values.context);values.registryAssessments ||= [];}
   v.values=values;event(item,'Сохранены поля заключения','Версия №'+v.number,actor,now);
  }else if(kind==='sign'){
   expert(item,actor);assert(editable(item,actor),'Редакция не ожидает подписи юриста.');currentSources(item);
@@ -166,10 +200,10 @@ export function createPacket(records,values,now=new Date().toISOString()){
  assert(values.name?.trim()&&/^\d{12}$/.test(values.bin||'')&&values.event?.trim(),'Укажите наименование, БИН из 12 цифр и номер мероприятия.');
  assert(!records.some(x=>x.bin===values.bin&&x.event===values.event&&x.level===level),'Комплект этого этапа уже существует.');
  const item=clone(initialRecords().find(x=>x.level===level));const n=Math.max(12,...records.map(x=>Number(x.id.split('-').at(-1))||0))+1;
- Object.assign(item,{id:'ЮЭ-'+now.slice(0,4)+'-'+String(n).padStart(4,'0'),name:values.name.trim(),bin:values.bin,event:values.event.trim(),purpose:values.purpose||'',level,assigned:'',head:HEAD,status:'new',received:now.slice(0,10),history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false});
+ Object.assign(item,{id:'ЮЭ-'+now.slice(0,4)+'-'+String(n).padStart(4,'0'),name:values.name.trim(),bin:values.bin,event:values.event.trim(),purpose:values.purpose||'',purposeKz:values.purposeKz||'',purposeDemo:false,level,assigned:'',head:HEAD,status:'new',received:now.slice(0,10),history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false});
  item.documents=item.documents.map(d=>({...d,number:d.id.toUpperCase()+'-'+item.event,version:1,date:item.received,history:[]}));
  item.vga={schemaVersion:1,revisions:[],archivedConclusions:[],declined:null};delete item.legacySource;
- event(item,'Комплект поступил из ВГА · демо','Юридическая экспертиза '+level,'ВГА · демонстрация',now);return item;
+ auditPurpose(item);event(item,'Комплект поступил из ВГА · демо','Юридическая экспертиза '+level,'ВГА · демонстрация',now);return item;
 }
 export function groupCases(records,actor){
  const map=new Map();
