@@ -179,12 +179,12 @@ export async function conclusionWord(model) {
     if (block.type === 'table') {
       const border = { style: BorderStyle.SINGLE, size: 6, color: 'D9D9D9' };
       return new Table({
-        width: { size: 9688, type: WidthType.DXA }, columnWidths: block.widths, layout: TableLayoutType.FIXED,
+        width: { size: model.page?.contentWidth || 9688, type: WidthType.DXA }, columnWidths: block.widths.map(w => Math.round(w * (model.page?.contentWidth || 9688) / block.widths.reduce((a, b) => a + b, 0))), layout: TableLayoutType.FIXED,
         borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
         rows: [block.columns, ...block.rows].map((row, rowIndex) => new TableRow({
           tableHeader: rowIndex === 0, cantSplit: true,
           children: row.map((text, index) => new TableCell({
-            width: { size: block.widths[index], type: WidthType.DXA },
+            width: { size: Math.round(block.widths[index] * (model.page?.contentWidth || 9688) / block.widths.reduce((a, b) => a + b, 0)), type: WidthType.DXA },
             verticalAlign: VerticalAlign.CENTER, margins: { top: 110, bottom: 110, left: 120, right: 120 },
             ...(rowIndex === 0 ? { shading: { fill: 'F2F2F2' } } : {}),
             children: [new Paragraph({ spacing: { after: 0, line: 260 }, children: runs(text, { size: 22, bold: rowIndex === 0 }) })]
@@ -205,7 +205,7 @@ export async function conclusionWord(model) {
         { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', run: { font: 'Times New Roman', size: 24, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120 }, keepNext: true } }
       ]
     },
-    sections: [{ properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1134, right: 1134, bottom: 1134, left: 1418 } } }, children }]
+    sections: [{ properties: { page: { size: { width: model.page?.width || 12240, height: model.page?.height || 15840 }, margin: { top: 1134, right: 1134, bottom: 1134, left: 1418 } } }, children }]
   });
   return Packer.toBlob(document);
 }

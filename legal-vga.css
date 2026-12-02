@@ -1,0 +1,428 @@
+/* VGA components: LangsView.css and RemarksCheckPanel.css; standalone shell adaptations below. */
+/* Двуязычный текст в режиме просмотра. */
+.langs-view {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f9fafb;
+}
+.langs-view p {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 21px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.langs-view p + p {
+  border-left: 1px solid var(--line-soft);
+  color: #4e5969;
+}
+.langs-view i {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+.langs-view p + p i {
+  background: #e2f5f1;
+  color: #0b7466;
+}
+.langs-empty {
+  margin: 0;
+  color: #9aa3b2;
+  font-size: 13px;
+}
+/* Поле документа на двух языках в режиме просмотра: подпись и колонки языков. */
+.bilingual-view {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 14px;
+}
+.bilingual-view > h4 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.bilingual-view:last-child {
+  margin-bottom: 0;
+}
+.required-mark {
+  margin-right: 4px;
+  color: #d92d20;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .langs-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .langs-view p + p {
+    border-top: 1px solid var(--line-soft);
+    border-left: 0;
+  }
+}
+
+/* Поле со значением, заданным делом: как поле ввода, но заблокировано (значок замка). */
+.field-fixed-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f3f5f8;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  cursor: not-allowed;
+}
+.field-fixed-value svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.field-fixed .field-fixed-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Бюджетные программы учреждения в карточке объекта. */
+.budget-programs {
+  display: grid;
+  gap: 2px;
+}
+.budget-programs > span {
+  font-weight: 500;
+}
+.budget-programs b {
+  display: inline-block;
+  min-width: 34px;
+  color: var(--blue);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Автосохранение черновика — подпись у кнопки «Сохранить». */
+.autosave-state {
+  align-self: center;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Заполненность раздела: галочка у названия, счётчик справа в заголовке. */
+.panel-heading .section-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #389e0d;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.panel-heading .section-progress {
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: #fff7e6;
+  color: #8a5300;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.panel-heading .section-progress.is-done {
+  background: #edf7e9;
+  color: #28751c;
+}
+
+/* Окно «Заполните обязательные поля»: разделы с переходом и поля под ними. */
+.required-fields-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.required-fields-groups {
+  display: grid;
+  gap: 12px;
+  max-height: min(55vh, 460px);
+  overflow-y: auto;
+}
+.required-fields-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--blue-line);
+  border-radius: 8px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.required-fields-section:disabled {
+  border-color: var(--line-soft);
+  background: #f9fafb;
+  color: var(--text);
+  cursor: default;
+}
+.required-fields-section > span {
+  padding: 0 7px;
+  border-radius: 9px;
+  background: #fdecc8;
+  color: #8a5300;
+  font-size: 11px;
+  line-height: 18px;
+}
+.modal.required-fields-modal {
+  width: min(560px, calc(100vw - 32px));
+}
+.required-fields-groups .required-fields-list {
+  padding-left: 12px;
+}
+.required-fields-groups .required-fields-list li::before {
+  content: "· ";
+  color: var(--muted);
+}
+
+/* Метки «ҚАЗ» в карточках вопросов, учётной карточке, материалах и прошлых аудитах —
+   того же цвета, что и в двуязычных полях. */
+body .acc-lang-kz > i,
+body .qcard-title > span > i,
+body .material-head > span > i,
+body .prev-kz > i {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #e2f5f1;
+  color: #0b7466;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+/* «Устранение замечаний» в заключении КК. */
+.panel.remarks-check {
+  border-left: 4px solid #d48806;
+}
+.remarks-check-lead {
+  max-width: 900px;
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.remarks-check-docs {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f9fafb;
+  font-size: 13px;
+}
+.remarks-check-docs > span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.remarks-check-docs ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Документ этапа: название и версия слева, «Доработать» — справа. */
+.remarks-check-docs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 34px;
+}
+.remarks-check-docs li + li {
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+.remarks-check-docs li > .button {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.remarks-check-docs li small {
+  color: var(--muted);
+}
+.remarks-check-docs li.is-changed small {
+  color: #28751c;
+  font-weight: 600;
+}
+.remarks-check-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.remarks-check-list > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #fff;
+}
+.remarks-check-index {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+}
+.remarks-check-body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.remarks-check-body > p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The original VGA panels and controls are used inside the existing Lawyers shell. */
+main#main { padding:24px 25px 40px; }
+.legal-vga { min-width:0; }
+.legal-vga .form-grid.legal-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.legal-vga .legal-fields > .full { grid-column:1/-1; }
+.legal-vga .legal-fields > .half { min-width:0; }
+.legal-vga .legal-fields > .bilingual { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.legal-vga .legal-fields > .bilingual h4 { grid-column:1/-1; }
+.legal-vga .bilingual-view { grid-column:1/-1; }
+.legal-vga .qc-form select { width:360px; max-width:100%; height:40px; min-height:40px; padding:8px 30px 8px 11px; font-size:13px; line-height:22px; }
+.legal-vga [hidden] { display:none !important; }
+.legal-vga .document-sidebar { position:sticky; top:16px; max-height:calc(100vh - 32px); overflow:auto; }
+.legal-vga .document-sidebar .panel { margin-bottom:24px; }
+.legal-vga .document-sidebar .qc-fact { margin:0 0 12px; }
+.legal-vga .side-participants > a { display:block; margin:9px 0; font-size:12px; }
+.legal-vga .panel-body { min-width:0; }
+.legal-vga .record-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; }
+.legal-vga .record-top h4 { margin:0; font-size:14px; line-height:1.5; }
+.legal-vga .record-card { padding:18px; border:1px solid var(--line-soft); border-radius:8px; margin:14px 0; }
+.legal-vga .embedded-collection-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0; }
+.legal-vga .file-attach { display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+.legal-vga .attachments > small { display:block; margin-top:10px; }
+.legal-vga .source-document { max-width:850px; margin:24px auto; padding:30px; border:1px solid var(--line); font-family:"Times New Roman",serif; line-height:1.6; min-height:400px; }
+.legal-vga .source-document p { white-space:pre-wrap; margin:20px 0; }
+.legal-vga .quality-flow { display:flex; flex-wrap:wrap; gap:10px 18px; padding:16px 0; list-style:none; }
+.legal-vga .quality-flow li { padding:8px 12px; border-radius:6px; background:var(--soft); color:var(--muted); }
+.legal-vga .quality-flow li.done { background:#f0f8ed; color:#2c7923; }
+.legal-vga .document-title h2 { margin:12px 0 6px; }
+.legal-vga .document-title p { color:var(--muted); margin-bottom:18px; }
+.legal-vga .document-heading { margin:24px 0 18px; }
+.legal-vga .document-layout { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:20px; align-items:start; }
+.legal-vga .document-main { min-width:0; }
+.legal-vga .document-sidebar h3 { font-size:14px; margin:0 0 12px; }
+.legal-vga .doc-summary-title { font-family:Inter,Arial,sans-serif; }
+.legal-vga .evga-document-toolbar .document-version-actions { min-width:180px; }
+.legal-vga .evga-document-toolbar .document-version-actions select { width:225px; max-width:100%; }
+.legal-vga .evga-document-toolbar .action-row { flex-wrap:wrap; }
+.legal-vga .evga-document-toolbar { background:#fff; border:1px solid var(--line-soft); border-radius:8px; padding:12px; gap:8px 12px; margin-bottom:18px; }
+.legal-vga .document-view-tabs { display:flex; flex-wrap:wrap; flex:0 1 auto; }
+.legal-vga .word-viewer { background:#292b2d; border-radius:6px; overflow:hidden; }
+.legal-vga .word-viewer-toolbar { background:#3a3b3d; color:#fff; }
+.legal-vga .word-document-frame { display:block; width:100%; height:calc(100vh - 230px); min-height:600px; border:0; }
+.legal-vga .word-viewer-controls .button { background:transparent; color:#fff; min-width:32px; }
+.legal-vga .evga-server-print .print-language-switch { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.legal-vga .print-language-switch button { border:0; border-radius:0; padding:10px 17px; }
+.legal-vga .print-language-switch button.active { background:var(--blue); color:#fff; }
+#modal { width:min(960px,calc(100vw - 24px)); max-height:90vh; }
+#modal .modal-body { max-height:70vh; overflow:auto; }
+#modal .field { margin-bottom:16px; }
+#modal .legal-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+#modal .legal-fields > .full { grid-column:1/-1; }
+#modal .bilingual { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+#modal .bilingual h4 { grid-column:1/-1; }
+#modal textarea { min-height:96px; }
+.menu-options { display:grid; gap:12px; }
+.topbar #actor-select { height:34px; font-size:12px; padding:5px 28px 5px 9px; width:240px; }
+.topbar .btn { white-space:nowrap; }
+.page-footer { font-size:11px; }
+@media(max-width:1000px) {
+ .legal-vga .document-layout { grid-template-columns:minmax(0,1fr); }
+ .legal-vga .document-sidebar { position:static; max-height:none; }
+ .legal-vga .document-sidebar .evga-document-info { display:block; }
+}
+@media(max-width:800px) {
+ main#main { padding:20px 12px 32px; }
+ .legal-vga .qc-form select { width:100%; }
+ .legal-vga .qc-form-row { align-items:stretch; }
+ .legal-vga .qc-form-row > select,.legal-vga .qc-form-row > button { width:100%; }
+ .legal-vga .form-grid.legal-fields,#modal .legal-fields { grid-template-columns:minmax(0,1fr); }
+ .legal-vga .legal-fields > .bilingual,#modal .bilingual { grid-template-columns:minmax(0,1fr); }
+ .legal-vga .record-top { flex-wrap:wrap; }
+ .legal-vga .evga-document-toolbar .document-version-actions { width:100%; }
+ .topbar #actor-select { width:135px; }
+ .legal-vga .word-document-frame { min-height:420px; }
+}
+.legal-vga .document-view-tabs button.active,
+.legal-vga .quality-tabs button.active { color:#fff; }
+.legal-vga .document-view-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.legal-vga .evga-document-info-caption { display:block; margin:14px 0 10px; color:var(--muted); font-size:11px; font-weight:600; }
+.legal-vga .evga-document-info-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.legal-vga .evga-document-info-grid .qc-fact { margin:0; }
+.legal-vga .field-label .required { display:inline; margin-left:3px; }
+.legal-vga .quality-filters { display:block; }
+.legal-vga .quality-objects-table { min-width:960px; }
+.legal-vga .quality-objects-table td { font-size:13px; line-height:1.45; }
+.legal-vga .quality-objects-table td > strong,
+.legal-vga .quality-objects-table .quality-object-link { display:block; margin:2px 0; }
+.legal-vga .quality-objects-table td > small { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+.legal-vga .quality-objects-table td > .quality-state { display:inline-flex; margin-bottom:4px; }
+.legal-vga .stage-footnote { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+.legal-vga .qc-stage .qc-facts { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#modal .archive-frame { width:100%;height:55vh;min-height:350px;border:1px solid var(--line); }
+@media(max-width:1000px) { .legal-vga .qc-stage .qc-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .legal-vga .qc-stage .qc-facts { grid-template-columns:minmax(0,1fr); } }

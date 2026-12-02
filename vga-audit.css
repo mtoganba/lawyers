@@ -1,0 +1,5496 @@
+/* Source: supplied VGA frontend/src/audit-layout.css; copied unchanged. */
+/* Keep audit tables inside the content column, including their action buttons. */
+@media screen {
+  .app-shell > .content,
+  .content > *,
+  .table-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .case-table {
+    width: 100%;
+    overflow: auto;
+  }
+
+  .case-table table {
+    min-width: 1000px;
+  }
+
+  .case-table th:last-child,
+  .case-table td:last-child {
+    position: sticky;
+    right: 0;
+    width: 64px;
+    padding: 12px 16px;
+    text-align: center;
+    background: #fff;
+    box-shadow: -1px 0 #e7eaf0;
+    z-index: 1;
+  }
+
+  .case-table th:last-child {
+    background: #fafafa;
+  }
+
+  .case-table .icon-button {
+    width: 32px;
+    min-width: 32px;
+    padding: 4px;
+    vertical-align: middle;
+  }
+
+  .case-table .table-link {
+    max-width: 100%;
+  }
+
+  .case-table:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+}
+
+@media screen and (max-width: 800px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 520px) {
+  .filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The electronic form uses the entire card; long text is not limited to 720 px. */
+@media screen {
+  .document-panel > h3,
+  .document-main .document-inner {
+    width: 100%;
+    max-width: none;
+  }
+  .document-panel .bilingual textarea,
+  .document-panel textarea,
+  .document-main .field textarea {
+    width: 100%;
+    min-height: 96px;
+    height: auto;
+    field-sizing: content;
+    max-height: 60vh;
+    line-height: 1.6;
+    resize: vertical;
+  }
+  .document-panel .read-value,
+  .document-main .info > strong {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+  }
+  .document-layout {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 20px;
+  }
+  .document-sidebar {
+    display: block;
+    top: 16px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .document-sidebar .panel {
+    padding: 18px 16px;
+  }
+  .document-sidebar .anchor-link {
+    font-size: 12px;
+    line-height: 1.45;
+    padding: 6px 0;
+  }
+  .document-versions {
+    display: grid;
+    gap: 8px;
+  }
+  .document-versions button {
+    display: grid;
+    gap: 5px;
+    width: 100%;
+    padding: 10px;
+    text-align: left;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: inherit;
+    font-size: 12px;
+    color: inherit;
+  }
+  .document-versions button.selected {
+    border-color: var(--blue);
+  }
+  .document-versions time,
+  .document-history time {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .document-history {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .document-history li {
+    display: grid;
+    gap: 5px;
+    border-left: 2px solid var(--line);
+    padding: 0 0 18px 12px;
+    font-size: 12px;
+  }
+  .document-history p {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* Общая информация: каждый раздел — отдельная карточка одного вида. */
+  .case-overview {
+    display: grid;
+    gap: 12px;
+  }
+  .case-block {
+    overflow: hidden;
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    scroll-margin-top: 16px;
+  }
+  .case-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 48px;
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--line-soft);
+    background: #f6f8fb;
+  }
+  .case-block-head > h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+  /* Синяя метка у заголовка помогает сразу найти начало раздела. */
+  .case-block-head > h3::before {
+    content: "";
+    flex: none;
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--beige);
+  }
+  .case-block-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .case-block-actions .button {
+    min-height: 32px;
+    border-radius: 8px;
+  }
+  .case-block-count {
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+  .case-block-body {
+    padding: 16px 20px 18px;
+  }
+  .case-overview .info-grid {
+    gap: 14px 24px;
+    margin: 0;
+    align-items: start;
+  }
+  .case-overview .case-facts-grid,
+  .case-overview .audit-facts-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .case-overview .info {
+    gap: 3px;
+  }
+  .case-overview .info > span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .case-overview .info > strong {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+  /* «Сведения об аудите»: поля аудита — плитками. */
+  .case-overview .audit-tiles {
+    gap: 10px;
+  }
+  .case-overview .audit-tiles > .info {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--soft);
+  }
+  /* Объект аудита — под плитками: название крупно, под ним казахское название и БИН,
+     реквизиты в две колонки, бюджетные программы списком с кодами. */
+  .case-overview .audit-object {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .case-overview .audit-object-caption,
+  .case-overview .audit-programs-caption {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .case-overview .audit-object-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+  .case-overview .audit-object-name {
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 22px;
+    overflow-wrap: anywhere;
+  }
+  .case-overview .audit-object-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .case-overview .audit-object-bin {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .case-overview .audit-object-grid {
+    gap: 12px 32px;
+  }
+  .case-overview .audit-programs {
+    margin-top: 16px;
+  }
+  .case-overview .audit-programs ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 32px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .case-overview .audit-programs li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .case-overview .audit-programs b {
+    flex-shrink: 0;
+    min-width: 40px;
+    padding: 1px 0;
+    border-radius: 6px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+  }
+  /* «Основание»: текст основания полностью, с переносом; строка открывает подробности. */
+  .case-overview .basis-table td {
+    vertical-align: top;
+  }
+  .case-overview .basis-table td.basis-kind {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .case-overview .basis-table tr.basis-row {
+    cursor: pointer;
+  }
+  /* Окно «Основание № …»: текст основания плашкой, ниже номер, дата, инициатор и вложения. */
+  .modal.basis-modal {
+    width: 720px;
+  }
+  .basis-modal .basis-view {
+    display: grid;
+    gap: 18px;
+  }
+  .basis-modal .basis-view-kind {
+    margin: 0;
+    padding: 14px 16px;
+    border-left: 3px solid var(--beige);
+    border-radius: 8px;
+    background: var(--soft);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 22px;
+  }
+  .basis-modal .basis-view-facts {
+    grid-template-columns: 120px 140px minmax(0, 1fr);
+    gap: 16px 24px;
+  }
+  .basis-modal .basis-view-facts .info {
+    gap: 3px;
+  }
+  .basis-modal .basis-view-facts .info > span,
+  .basis-modal .basis-view-caption {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .basis-modal .basis-view-facts .info > strong {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+  .basis-modal .basis-view-files {
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .basis-modal .basis-view-caption {
+    margin-bottom: 8px;
+  }
+  .basis-modal .basis-view-empty {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .basis-modal .basis-modal-close {
+    margin-left: auto;
+  }
+  @media (max-width: 640px) {
+    .basis-modal .basis-view-facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* Таблицы внутри разделов — компактные, без собственной карточки. */
+  .case-overview .table-wrap {
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+    box-shadow: none;
+  }
+  .case-overview .case-block-table {
+    padding: 0;
+  }
+  .case-overview .case-block-table > .table-wrap {
+    border: 0;
+    border-radius: 0;
+  }
+  .case-overview .table-wrap :is(th, td) {
+    padding: 8px 20px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .case-overview .table-wrap th {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .case-overview .case-coauthor {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+  }
+  /* «Сроки и регистрация»: подразделы — внутри карточки, без вложенных рамок. */
+  .case-block-body .regulatory-layout {
+    gap: 0;
+  }
+  .case-block-body .regulatory-layout > .regulatory-section {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* Тёмная тема даёт каждой .panel рамку (dark-theme.css); подразделы здесь — без неё. */
+  :root[data-theme="dark"] .case-block-body .regulatory-layout > .regulatory-section {
+    border: 0;
+    background: none;
+  }
+  :root[data-theme="dark"]
+    .case-block-body
+    .regulatory-layout
+    > .regulatory-section
+    + .regulatory-section {
+    border-top: 1px solid var(--line-soft);
+  }
+  .case-block-body .regulatory-layout > .regulatory-section + .regulatory-section {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .case-block-body .regulatory-section > .panel-heading {
+    margin-bottom: 10px;
+  }
+  /* Подзаголовки «Контроль сроков», «Регистрация проверки», «Сведения ЕРСОП» — одного вида.
+     !important — против общего размера h3 из typography.css. */
+  .case-block-body .regulatory-section > .panel-heading > h3,
+  .case-block-body .regulatory-registration h4 {
+    color: var(--text);
+    font-size: 14px !important;
+    font-weight: 600;
+    line-height: 20px !important;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .case-block-body .regulatory-section .info-grid {
+    gap: 14px 24px;
+  }
+  .case-block-body :is(.regulatory-note, .regulatory-calendar summary, .regulatory-empty p) {
+    font-size: 13px;
+  }
+  .case-block-body .regulatory-note {
+    margin: 10px 0;
+  }
+  .case-block-body .regulatory-registration h4 {
+    margin-bottom: 10px;
+  }
+  /* «Рабочий календарь дела»: раскрывающаяся кнопка со стрелкой вместо системного маркера
+     и без чёрной рамки фокуса браузера. */
+  .case-block-body .regulatory-calendar > summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: fit-content;
+    padding: 6px 12px 6px 10px;
+    border-radius: 8px;
+    color: var(--blue);
+    font-weight: 600;
+    list-style: none;
+    transition: background-color 0.16s ease;
+  }
+  .case-block-body .regulatory-calendar > summary::-webkit-details-marker {
+    display: none;
+  }
+  .case-block-body .regulatory-calendar > summary::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.16s ease;
+  }
+  .case-block-body .regulatory-calendar[open] > summary::before {
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .case-block-body .regulatory-calendar > summary:hover {
+    background: var(--blue-soft);
+  }
+  .case-block-body .regulatory-calendar > summary:focus {
+    outline: none;
+  }
+  .case-block-body .regulatory-calendar > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* Метки состояния на карточке дела — таблетки с точкой, как в реестре дел. Оттенок задаёт
+     сервер (/api/status-tones/), нейтральная метка — серая. Цепочка :not() без запятых —
+     scripts/build-dark-theme.mjs делит селекторы по запятым. */
+  .case-overview .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px 2px 8px;
+    border-color: transparent;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 18px;
+  }
+  .case-overview .status::before {
+    content: "";
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .case-overview .status:not(.active):not(.pending):not(.returned):not(.rejected):not(.agreed):not(.draft):not(.inactive) {
+    background: color-mix(in srgb, var(--muted) 12%, transparent);
+    color: var(--text);
+  }
+  .case-overview .status:not(.active):not(.pending):not(.returned):not(.rejected):not(.agreed):not(.draft):not(.inactive)::before {
+    background: var(--muted);
+  }
+  .case-block-body .field-label {
+    font-size: 13px;
+  }
+  .case-block-body .input-action :is(input, .select-input) {
+    height: 34px;
+  }
+  .case-block-body .group-card {
+    gap: 12px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .case-block-body .group-card p {
+    margin-top: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .case-block-body .group-card + .group-card {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-soft);
+  }
+  /* «Рабочая группа»: карточки участников в общем стиле. */
+  .case-block-body .record-card {
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-color: var(--line-soft);
+    border-radius: 8px;
+    background: #f9fafb;
+  }
+  .document-main > .evga-document-details {
+    position: relative;
+    padding: 16px 20px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .document-main > .evga-document-details .meta-status {
+    position: static;
+    margin: 8px 0 18px;
+  }
+  /* «Сведения о документе» — всегда открытый блок: заголовок со статусами и поля в строку. */
+  .document-main > .evga-document-info {
+    padding: 14px 20px 16px;
+    border-color: var(--line-soft);
+  }
+  .evga-document-info-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+  }
+  .evga-document-info-head > h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+  .document-main > .evga-document-info .meta-status {
+    position: static;
+    margin: 0;
+  }
+  .evga-document-info .evga-document-info-grid {
+    display: grid;
+    /* 4–5 сведений — в одну строку, без переноса последнего поля. */
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px 24px;
+    max-width: none;
+    margin: 0;
+  }
+  .document-main > .evga-document-info .evga-document-info-grid > .info {
+    gap: 3px;
+    padding: 0;
+    border-bottom: 0;
+  }
+  /* Подписи групп «Документ» и «Аудит». */
+  .document-main > .evga-document-info .evga-document-info-caption {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+  /* Группа «Аудит» (объект, вид аудита, формат, ДСП) — под тонким разделителем. */
+  .document-main > .evga-document-info .evga-document-audit {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+  }
+  /* Поля «Сведений о документе» — без линий снизу и в тёмной теме (её правило для .document-inner сильнее). */
+  :root[data-theme="dark"] .document-main > .evga-document-info .evga-document-info-grid > .info {
+    border-bottom: 0;
+  }
+  /* ИРПИ: у блока нет внутренних отступов, они у строк полей — подписи групп с теми же полями,
+     без лишнего зазора над разделителем и между подписью и её полями. */
+  .document-main:has(.irpi-form) > .evga-document-info .evga-document-info-caption {
+    margin: 0;
+    padding: 14px 20px 0;
+  }
+  .document-main:has(.irpi-form)
+    > .evga-document-info
+    .evga-document-info-caption
+    + .evga-document-info-grid {
+    padding-top: 8px;
+  }
+  .document-main:has(.irpi-form) > .evga-document-info .evga-document-audit {
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .document-main > .evga-document-info .evga-document-info-grid > .info > span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .document-main > .evga-document-info .evga-document-info-grid > .info > strong {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+}
+@media screen and (max-width: 1050px) {
+  .document-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-sidebar {
+    position: static;
+    max-height: 360px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .document-sidebar > .panel:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A fixed application frame with one content scroller keeps navigation in place. */
+@media screen {
+  .app-shell.evga-shell {
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .evga-shell > .topbar.evga-topbar {
+    position: relative;
+    top: 0;
+    min-width: 0;
+  }
+  .evga-shell > .saq-sidebar {
+    height: 100%;
+    min-height: 0;
+    top: 0;
+  }
+  .evga-shell > .content {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scroll-padding-top: 24px;
+  }
+  .evga-shell > .content:has(> .evga-document-toolbar) {
+    padding-top: 0;
+  }
+  .evga-shell .evga-document-toolbar {
+    align-items: center;
+    padding: 12px 16px;
+    box-shadow: 0 3px 10px rgba(2, 41, 69, 0.04);
+  }
+  .evga-shell .evga-document-toolbar > .action-row:empty {
+    display: none;
+  }
+  .evga-shell .evga-document-toolbar .info > span {
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .evga-shell .evga-document-toolbar .info > strong {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .evga-shell .evga-document-toolbar .info {
+    gap: 3px;
+  }
+  .evga-shell .version-select :is(select, .dropdown-select) {
+    width: 230px;
+    max-width: 100%;
+  }
+  /* Без вкладок (печатная форма — отдельной кнопкой) версия стоит в строке действий. */
+  .evga-shell .evga-document-toolbar:not(:has(> .tabs)) > .action-row {
+    flex: 1 1 auto;
+  }
+  .evga-shell .evga-document-toolbar:not(:has(> .tabs)) > .version-select {
+    margin-left: auto;
+  }
+  .evga-shell .document-layout {
+    position: relative;
+  }
+  .evga-shell .document-main {
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .evga-shell .document-sidebar {
+    max-height: calc(100dvh - 120px);
+    overscroll-behavior: contain;
+    align-self: start;
+  }
+  .evga-shell .document-main > .evga-document-details:first-child {
+    margin-top: 0;
+  }
+  .evga-shell .document-main > .evga-document-support {
+    margin-top: 20px;
+  }
+  .evga-shell :is(.section-heading, .case-disclosure, .document-panel, [id^="document-item-"]) {
+    scroll-margin-top: 16px;
+  }
+  .panel-heading,
+  .section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .panel-heading > h3,
+  .section-title > h3 {
+    margin: 0;
+    min-width: 0;
+    flex: 1 1 260px;
+    overflow-wrap: anywhere;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .panel-heading-actions,
+  .action-row,
+  .record-toolbar > span:last-child {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .panel-heading-actions {
+    margin-left: auto;
+    flex: 0 1 auto;
+  }
+  .panel > .panel-heading:last-child {
+    margin-bottom: 0;
+  }
+  .document-panel .panel-heading {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  /* Сворачиваемые разделы (Panel: разделы документа): заголовок — кнопка со стрелкой справа;
+     свёрнутый раздел прячет всё, кроме заголовка (содержимое остаётся в DOM). */
+  .panel-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  /* Шрифт заголовка (Montserrat), а не кнопок: :is(button, …, .button) из typography.css весит как
+     класс и подключается позже, поэтому — двумя классами. */
+  .panel .panel-toggle {
+    font-family: inherit;
+  }
+  .panel-toggle::after {
+    content: "";
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    border-right: 1.5px solid var(--muted);
+    border-bottom: 1.5px solid var(--muted);
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 0.16s ease;
+  }
+  .panel.is-collapsed .panel-toggle::after {
+    transform: rotate(-45deg);
+  }
+  .panel-toggle:hover {
+    color: var(--blue);
+  }
+  .panel-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+  .panel.is-collapsed > :not(.panel-heading) {
+    display: none !important;
+  }
+  .panel.document-panel.is-collapsed > .panel-heading {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .document-main .section-heading {
+    margin: 28px 0 16px;
+    font-size: 18px;
+    line-height: 26px;
+  }
+  /* Қазақша и На русском — пополам на всех страницах, в том числе в окнах добавления записей. */
+  .panel .bilingual {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    min-width: 0;
+    margin: 0 0 20px;
+    border: 1px solid #dce4eb;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .panel .bilingual:last-child {
+    margin-bottom: 0;
+  }
+  /* Текст вопроса над парой «Қазақша | На русском» — подпись поля, а не заголовок: шрифтом
+     интерфейса, как подписи полей рядом (!important — против шрифта заголовков из typography.css). */
+  .panel .bilingual > h4 {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 14px 16px;
+    background: #f5f8fa;
+    border-bottom: 1px solid #dce4eb;
+    color: #243746;
+    font-family: Inter, Arial, sans-serif !important;
+    font-size: 14px;
+    line-height: 22px;
+    overflow-wrap: anywhere;
+  }
+  .panel .bilingual > h4 > .required {
+    font-weight: 700;
+  }
+  .panel .bilingual > .field {
+    margin: 0;
+    padding: 16px;
+    min-width: 0;
+    gap: 10px;
+  }
+  .panel .bilingual > .field + .field {
+    border-inline-start: 1px solid #e4eaf0;
+  }
+  .panel .bilingual .field-label {
+    color: #5a6e7e;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+  }
+  .panel .bilingual .read-value {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.65;
+    margin: 0;
+  }
+  .panel .bilingual textarea {
+    min-height: 112px;
+    line-height: 1.6;
+    height: auto;
+    field-sizing: content;
+    max-height: 45vh;
+  }
+  /* Селекторы без запятых внутри :is() — scripts/build-dark-theme.mjs делит по запятым, и тёмная
+     копия :is(a, b) рисовала линию под каждым полем .document-inner на любой странице. */
+  .document-main .record-card > .info,
+  .document-main .document-inner > .info,
+  .document-main .record-summary > .info {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+    margin: 0;
+    gap: 6px;
+  }
+  .document-main .record-card > .info:last-child,
+  .document-main .document-inner > .info:last-child,
+  .document-main .record-summary > .info:last-child {
+    border-bottom: 0;
+  }
+  .document-main .info > span {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .document-main .info > strong {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.6;
+  }
+  .document-main .record-summary {
+    gap: 0;
+  }
+  .document-main .record-summary > .bilingual {
+    margin-top: 16px;
+  }
+  .panel .field-label,
+  .panel .info > span,
+  .panel .toggle-field > span:first-child {
+    overflow-wrap: anywhere;
+  }
+  .panel .button {
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+  .panel .button + .muted,
+  .panel .document-inner > .button + .muted {
+    margin-top: 14px;
+  }
+  .panel .document-inner > .muted + .button {
+    margin-top: 14px;
+  }
+  .input-action {
+    align-items: center;
+  }
+  .document-panel .record-card:first-child {
+    margin-top: 0;
+  }
+  .document-panel .record-card:last-child {
+    margin-bottom: 0;
+  }
+  .document-sidebar .panel-heading {
+    margin-bottom: 14px;
+  }
+  /* Заголовки колонки («Разделы», «Версии», «История») — скромнее заголовков документа
+     (!important — против общего размера h3 16px из typography.css). */
+  .document-sidebar .panel-heading h3 {
+    flex-basis: auto;
+    font-size: 14px !important;
+    line-height: 22px !important;
+  }
+  .document-sidebar .panel:last-child {
+    margin-bottom: 0;
+  }
+}
+@container (max-width: 680px) {
+  .panel .bilingual > .field + .field {
+    border-inline-start: 0;
+    border-top: 1px solid #e4eaf0;
+  }
+  .panel .bilingual {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media screen and (max-width: 1050px) {
+  .evga-shell .document-sidebar {
+    max-height: 360px;
+  }
+}
+@media screen and (max-width: 620px) {
+  .app-shell.evga-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .evga-shell > .topbar.evga-topbar {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 10px 12px;
+  }
+  .evga-shell > .content {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .evga-shell .evga-document-toolbar {
+    padding: 10px;
+  }
+  .evga-shell .panel {
+    padding: 16px;
+  }
+  .panel .bilingual > .field + .field {
+    border-inline-start: 0;
+    border-top: 1px solid #e4eaf0;
+  }
+  .panel-heading > h3 {
+    flex-basis: 180px;
+  }
+}
+@media screen and (max-width: 1200px) {
+  .case-overview .case-facts-grid,
+  .case-overview .audit-facts-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 900px) {
+  .case-overview .case-facts-grid,
+  .case-overview .audit-facts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .case-overview .audit-programs ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media screen and (max-width: 900px) {
+  .evga-document-info .evga-document-info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* «Сведения о документе» (DocumentWorkspace.tsx): на широком экране — в правой колонке над «Разделами»,
+   на узком (≤1050px колонка уходит под документ) — над формой. Видна одна из двух копий. */
+@media screen and (min-width: 1051px) {
+  .document-main > .document-info-main {
+    display: none;
+  }
+}
+@media screen and (max-width: 1050px) {
+  .document-sidebar > .document-info-side {
+    display: none;
+  }
+}
+/* «Сведения о документе» в правой колонке — сводкой (DocumentWorkspace.tsx, documentSummary):
+   номер и дата → кто отвечает → дело и объект → признаки аудита плашками. Карточкой, как «Разделы». */
+@media screen {
+  .document-sidebar > .doc-summary {
+    display: grid;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  /* Заголовок — как «Разделы» ниже (!important — против общего размера h3 из typography.css). */
+  .document-sidebar > .doc-summary .doc-summary-title {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px !important;
+    font-weight: 600;
+    line-height: 18px !important;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .doc-summary-block {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .doc-summary-number {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+  .doc-summary-muted {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .doc-summary-rows {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+  }
+  .doc-summary-rows > div {
+    display: grid;
+    gap: 1px;
+  }
+  .doc-summary-rows dt {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .doc-summary-rows dd {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+  /* Дело и объект — под разделителем: к какому аудиту относится документ. */
+  .doc-summary-audit {
+    padding-top: 12px;
+    border-top: 1px solid var(--line-soft);
+  }
+  /* Период и сроки аудита — под объектом, над признаками аудита. */
+  .doc-summary-dates {
+    margin: 8px 0 2px;
+  }
+  .doc-summary-caption {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+  }
+  .doc-summary-object {
+    margin-top: 2px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+  .doc-summary-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .doc-summary-tags > li {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--blue-soft);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 18px;
+  }
+  /* ДСП «да» — заметно: документ с ограниченным доступом. */
+  .doc-summary-tags > li.is-dsp {
+    background: var(--beige-soft);
+    color: var(--beige-ink);
+    font-weight: 600;
+  }
+}
+/* Широкий экран: поля «Сведений о документе» — по ширине своего текста, друг за другом; на новую
+   строку — только то, что не поместилось (номер и ФИО не переносятся из-за равных колонок). */
+@media screen and (min-width: 901px) {
+  .evga-document-info .evga-document-info-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 40px;
+  }
+  .evga-document-info .evga-document-info-grid > .info {
+    flex: 0 1 auto;
+    min-width: 120px;
+  }
+}
+@media screen and (max-width: 640px) {
+  .document-sidebar,
+  .case-overview .case-facts-grid,
+  .case-overview .audit-facts-grid,
+  .case-overview .audit-object-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* "Итоги предварительного изучения": one card, subsections divided by dashed lines. */
+@media screen {
+  .irpi-results {
+    display: grid;
+    gap: 0;
+  }
+  .irpi-result {
+    display: grid;
+    gap: 12px;
+    padding: 20px 0;
+    border-bottom: 1px dashed var(--line);
+    min-width: 0;
+  }
+  .irpi-result:first-child {
+    padding-top: 0;
+  }
+  .irpi-result:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .irpi-result-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .irpi-result-heading > h4 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .irpi-result .irpi-empty {
+    margin: 0;
+    padding: 16px;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    background: #f7f8fa;
+    font-size: 13px;
+  }
+  .irpi-result .read-value {
+    margin: 0;
+  }
+  .irpi-result > .form-grid.two {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), max-content));
+    column-gap: 24px;
+  }
+  /* Срок и период охвата — в одной строке, на узком экране друг под другом. */
+  .irpi-result-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    column-gap: 32px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .irpi-result-row > .irpi-result {
+    border-bottom: 0;
+    padding: 20px 0;
+  }
+  .irpi-result-row .field {
+    margin: 0;
+  }
+}
+
+/* "Вопрос аудита" / "Тема контроля" dictionary pickers. */
+.picker-input {
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.modal.question-picker {
+  background: var(--surface);
+}
+.modal.question-picker.theme-picker {
+  width: 760px;
+}
+.modal.question-picker .modal-head {
+  border-bottom: 1px solid var(--line-soft);
+}
+.modal.question-picker .modal-body {
+  padding-top: 32px;
+}
+.picker-filters {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 12px;
+  background: #f7f8fa;
+}
+.picker-filters .field {
+  margin: 0;
+}
+.picker-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+}
+.picker-filter-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.picker-filter-actions > .button,
+.question-picker .modal-foot > .button {
+  min-width: 124px;
+  min-height: 40px;
+}
+.modal-body h3.picker-caption {
+  margin: 32px 0 12px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #4e5969;
+}
+/* Строки с полным текстом высокие — результатам вся высота окна за вычетом фильтров и кнопок. */
+.picker-table {
+  max-height: max(320px, calc(100dvh - 520px));
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  scrollbar-width: thin;
+}
+.picker-table table {
+  min-width: 760px;
+}
+.picker-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 8px;
+  font-size: 13px;
+}
+/* Текст вопроса виден полностью: с переносом, без многоточия. */
+.picker-table td {
+  padding: 10px 8px;
+  font-size: 13px;
+  line-height: 18px;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Нормы НПА — с переносами строк из справочника («1. …», «2. …»), чуть мельче. */
+.picker-table td.picker-norms {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: pre-line;
+}
+.picker-table .picker-group td {
+  vertical-align: middle;
+}
+.picker-group-count {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.picker-table tbody tr:not(.picker-group) {
+  cursor: pointer;
+}
+.picker-table tbody tr.selected,
+.picker-table tbody tr.selected:hover {
+  background: #e6f0f7;
+}
+.picker-table tbody tr:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.picker-table .picker-group td {
+  background: #fafafa;
+}
+.picker-table .picker-reg {
+  padding-left: 40px;
+}
+.picker-toggle {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.picker-empty {
+  padding: 16px;
+}
+.picker-count {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.picker-list {
+  margin-top: 24px;
+  max-height: min(350px, 45dvh);
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  scrollbar-width: thin;
+}
+.picker-list > button {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+}
+.picker-list > button:last-child {
+  border-bottom: 0;
+}
+.picker-list > button:hover {
+  background: #fafcfd;
+}
+.picker-list > button.selected {
+  background: #e6f0f7;
+}
+.picker-list > .muted {
+  padding: 16px;
+}
+
+/* "План аудита": object cards, the inherited audit term and thousand-tenge amounts. */
+.plan-section {
+  display: grid;
+  gap: 20px;
+}
+.plan-section > .muted {
+  margin: 0;
+}
+.plan-term,
+.plan-object-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 24px;
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f9f9fb;
+}
+.plan-term dt,
+.plan-object-summary dt {
+  color: var(--muted);
+}
+.plan-term dd,
+.plan-object-summary dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.plan-object {
+  display: grid;
+  gap: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.plan-object > .record-toolbar {
+  margin-bottom: 12px;
+}
+.plan-object-fields {
+  display: grid;
+  gap: 16px;
+  padding: 20px 4px 4px;
+}
+.plan-object-fields .field,
+.plan-bilingual .field {
+  margin: 0;
+}
+.plan-bilingual {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.plan-bilingual > h4 {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.plan-bilingual .info {
+  padding: 0;
+  border: 0;
+}
+.modal .plan-object-summary {
+  margin-top: 16px;
+}
+.select-input.has-value {
+  color: var(--text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.input-suffix.plan-thousands input {
+  padding-right: 112px;
+}
+.input-suffix.plan-thousands span {
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-left: 1px solid var(--line);
+  border-radius: 0 8px 8px 0;
+  background: #f9f9fb;
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .plan-term,
+  .plan-object-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .plan-object-summary dd + dt {
+    margin-top: 8px;
+  }
+}
+
+.locked-field {
+  display: grid;
+  gap: 4px;
+}
+.locked-field > small {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Notice above a form, e.g. the legal basis of the instruction. */
+.form-notice {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 16px 20px;
+}
+.form-notice::before {
+  content: "!";
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f5a524;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+}
+.form-notice strong {
+  margin-bottom: 6px;
+}
+.form-notice p {
+  margin: 0;
+  font-size: 14px;
+}
+@media screen {
+  .panel .bilingual.bare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 20px;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .panel .bilingual.bare > .field {
+    padding: 0;
+  }
+  .panel .bilingual.bare > .field + .field {
+    border-inline-start: 0;
+  }
+  .panel .bilingual.bare .field-label {
+    color: inherit;
+    font-size: 13px;
+  }
+}
+.collection-add {
+  margin-bottom: 8px;
+}
+.collection-empty {
+  padding: 32px 0 16px;
+  text-align: center;
+}
+.person-field-list {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #f9f9fb;
+}
+.person-field-list > .muted {
+  margin: 0;
+  padding: 40px 16px;
+  text-align: center;
+}
+.person-field-list > .group-card {
+  padding: 16px 20px;
+}
+
+/*
+ * «Информация о результатах предварительного изучения»: тот же состав и формулировки,
+ * но плотнее — меньше отступов, записи «#1» раскладываются по колонкам.
+ */
+@media screen {
+  .irpi-form .document-panel {
+    padding: 18px 20px;
+  }
+  .irpi-form .document-panel > .panel-heading {
+    margin-bottom: 14px;
+  }
+  .irpi-form .document-panel > .panel-heading > h3 {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .irpi-form .document-inner {
+    max-width: none;
+  }
+  .document-main .irpi-form .section-heading {
+    margin: 22px 0 12px;
+    font-size: 17px;
+  }
+  .irpi-form .irpi-result {
+    gap: 10px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .irpi-form .irpi-result:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .irpi-form .irpi-result-heading > h4 {
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .irpi-form .irpi-result-row {
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .irpi-form .irpi-result-row > .irpi-result {
+    padding: 14px 0;
+    border-bottom: 0;
+  }
+  .irpi-form .irpi-result .field-label {
+    font-size: 13px;
+  }
+  .irpi-form .group-card {
+    gap: 12px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .irpi-form .group-card p {
+    margin-top: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .irpi-form .group-card + .group-card {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .irpi-form .document-panel .record-card:has(.group-card) {
+    padding: 10px 14px;
+    border-color: var(--line-soft);
+    border-radius: 8px;
+  }
+  /* Запись: номер в кружке слева, поля — по колонкам, действия — справа. */
+  .irpi-form .irpi-result .record-card.irpi-record {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    grid-template-areas: "index body actions";
+    align-items: start;
+    gap: 14px;
+    margin: 0;
+    padding: 12px 14px;
+    border-color: var(--line-soft);
+    border-radius: 8px;
+    background: #f9fafb;
+  }
+  .irpi-form .irpi-result .record-card + .record-card {
+    margin-top: 8px;
+  }
+  .irpi-form .irpi-record-index {
+    grid-area: index;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--blue-line);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .irpi-form .irpi-record-body {
+    grid-area: body;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    min-width: 0;
+    padding-top: 2px;
+  }
+  .irpi-form .irpi-record-body > * {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .irpi-form .irpi-record-body > :not(.info) {
+    flex-basis: 100%;
+  }
+  .irpi-form .irpi-record-body > .info {
+    gap: 2px;
+    padding: 0;
+    border: 0;
+  }
+  .irpi-form .irpi-record-body > .info > span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .irpi-form .irpi-record-body > .info > strong {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .irpi-form .irpi-record-actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: -2px -4px 0 0;
+  }
+  .irpi-form .irpi-record-actions .icon-button {
+    min-width: 28px;
+    height: 28px;
+    padding: 4px;
+  }
+  /* Признаки «Да / Нет» и короткие значения — подпись над значением без лишних отступов. */
+  .irpi-form .irpi-result > .info,
+  .irpi-form .irpi-result > .form-grid > .info {
+    gap: 2px;
+    padding: 0;
+    border: 0;
+  }
+  .irpi-form .irpi-result > .info > span,
+  .irpi-form .irpi-result > .form-grid > .info > span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .irpi-form .irpi-result > .info > strong,
+  .irpi-form .irpi-result > .form-grid > .info > strong {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  /* Заполнение: признак — строкой-плашкой «переключатель + подпись». */
+  .irpi-form .irpi-result .toggle-field {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    width: fit-content;
+    min-height: 0;
+    margin: 0;
+    padding: 8px 14px 8px 10px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    background: #f9fafb;
+    font-size: 14px;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .irpi-form .irpi-result .toggle-field:hover {
+    border-color: var(--blue-line);
+  }
+  .irpi-form .irpi-result .toggle-field:has(input:checked) {
+    border-color: var(--blue-line);
+    background: var(--blue-soft);
+    color: var(--dark-blue);
+  }
+  .irpi-form .irpi-result .irpi-empty {
+    padding: 10px 14px;
+  }
+  /* «Показатели и вопросы аудита» без вопросов после попытки согласования — блок в ошибке. */
+  .irpi-form .irpi-questions.is-invalid .irpi-empty {
+    border-color: #e5484d;
+    background: color-mix(in srgb, #e5484d 6%, transparent);
+    color: #b4232f;
+  }
+  .irpi-form .irpi-questions > p.error {
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .irpi-form .irpi-result :is(select, .dropdown-select) {
+    max-width: 360px;
+  }
+  .irpi-form .irpi-result .collection-add,
+  .irpi-form .irpi-result-heading .button {
+    min-height: 32px;
+  }
+  .irpi-form .panel .bilingual textarea {
+    min-height: 72px;
+  }
+  .irpi-form .irpi-check-kind {
+    max-width: 360px;
+  }
+  /* БИН встречной проверки: список добавленных и кнопка «Добавить» под ним. */
+  .irpi-form .irpi-counter-bins {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+  }
+  .irpi-form .irpi-counter-bins > .record-card {
+    justify-self: stretch;
+  }
+  .irpi-form .irpi-result .collection-add.below {
+    margin: 0;
+  }
+  /* «Показатели и вопросы аудита»: кнопка «Добавить» — с отступом от подсказки (или ошибки) над ней. */
+  .irpi-form .irpi-questions > .collection-add.below {
+    margin-top: 10px;
+  }
+  /* Вопросы перечня: карточки «Қазақша | На русском» ближе друг к другу. */
+  .irpi-form .panel .bilingual {
+    margin-bottom: 10px;
+  }
+  .irpi-form .panel .bilingual > h4 {
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .irpi-form .panel .bilingual > .field {
+    gap: 6px;
+    padding: 12px 14px;
+  }
+  .irpi-form .panel .bilingual .read-value {
+    line-height: 1.55;
+  }
+  .irpi-form .amount-total {
+    margin-top: 10px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+}
+
+/* «Указать БИН встречной проверки». */
+@media screen {
+  .modal.irpi-bin-modal {
+    width: min(620px, calc(100vw - 32px));
+  }
+  .irpi-bin-modal .modal-body > .panel {
+    padding: 16px 20px;
+  }
+  .irpi-bin-number {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+
+/*
+ * Страница ИРПИ — строгая карточная вёрстка: каждый раздел — карточка с заголовком на
+ * светлой полосе, единые поля ввода и спокойные кнопки «Добавить». Тексты не меняются.
+ */
+@media screen {
+  .irpi-form {
+    display: grid;
+    gap: 14px;
+  }
+  .irpi-form .document-panel.panel {
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+  }
+  .irpi-form .document-panel.panel > .panel-heading {
+    margin: 0;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 10px 10px 0 0;
+    background: #f6f8fb;
+  }
+  .irpi-form .document-panel.panel > .panel-heading > h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+  .irpi-form .document-panel.panel > .panel-heading > h3::before,
+  .document-main:has(.irpi-form) > .evga-document-info .evga-document-info-head > h3::before {
+    content: "";
+    flex: none;
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--blue);
+  }
+  .irpi-form .document-panel.panel > .document-inner {
+    padding: 14px 20px 18px;
+  }
+  /* «Примерный перечень вопросов» — заголовок группы карточек с тонкой линией. */
+  /* !important — против общего размера h2 (18px) из typography.css: это подпись группы, а не заголовок
+     крупнее разделов. */
+  .document-main .irpi-form > .section-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0 -2px;
+    color: var(--muted);
+    font-size: 12px !important;
+    font-weight: 600;
+    line-height: 18px !important;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .document-main .irpi-form > .section-heading::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line-soft);
+  }
+  /* Карточки «Қазақша | На русском». */
+  .irpi-form .panel .bilingual {
+    border-color: #e3e8ee;
+  }
+  .irpi-form .panel .bilingual > h4 {
+    border-bottom-color: #e3e8ee;
+    background: #fafbfc;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .irpi-form .panel .bilingual > .field + .field {
+    border-inline-start-color: #eef1f5;
+  }
+  .irpi-form .panel .bilingual .field-label {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  /* Остальные подписи, поля выбора и пустые состояния формы — тем же размером 13px, что и подписи
+     «Қазақша | На русском» (общие стили дают им 15px). */
+  .irpi-form .field-label,
+  .irpi-form .select-input,
+  .irpi-form p.muted,
+  .irpi-form #attachments .document-inner > p {
+    font-size: 13px;
+  }
+  /* Единые поля ввода: мягкая рамка, скругление, синяя подсветка фокуса. */
+  .irpi-form :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    border-color: #d5dbe3;
+    border-radius: 8px;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .irpi-form
+    :is(input:not([type="checkbox"], [type="radio"]), select, textarea):hover:not(
+      :disabled,
+      :focus
+    ) {
+    border-color: var(--blue-line);
+  }
+  .irpi-form :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(2, 41, 69, 0.12);
+  }
+  .irpi-form textarea {
+    padding: 8px 12px;
+    line-height: 1.5;
+  }
+  .irpi-form .field.invalid :is(input, textarea) {
+    border-color: #e5484d;
+  }
+  /* Кнопки «Добавить» — спокойные, в фирменном синем. */
+  .irpi-form :is(.irpi-result-heading, .collection-add, .irpi-counter-bins) .button {
+    min-height: 32px;
+    border-color: var(--blue-line);
+    border-radius: 8px;
+    background: #eaf4fa;
+    color: var(--blue);
+  }
+  .irpi-form :is(.irpi-result-heading, .collection-add, .irpi-counter-bins) .button:hover {
+    border-color: var(--blue-mid);
+    background: #dcedf7;
+  }
+  .irpi-form .irpi-result .irpi-empty,
+  .irpi-form .document-inner > .muted {
+    border: 1px dashed #dde3ea;
+    border-radius: 8px;
+    background: #fafbfc;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .irpi-form .document-inner > .muted {
+    margin: 0 0 10px;
+    padding: 10px 14px;
+  }
+
+  /* «Сведения о документе» на этой странице — в том же стиле карточки. */
+  .document-main:has(.irpi-form) > .evga-document-info {
+    padding: 0;
+    border-color: var(--line-soft);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+  }
+  .document-main:has(.irpi-form) > .evga-document-info .evga-document-info-head {
+    margin: 0;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 10px 10px 0 0;
+    background: #f6f8fb;
+  }
+  .document-main:has(.irpi-form) > .evga-document-info .evga-document-info-head > h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .document-main:has(.irpi-form) > .evga-document-info .evga-document-info-grid {
+    padding: 14px 20px 16px;
+  }
+
+  /* Панель действий и боковая колонка — те же скругления и рамки. */
+  .content:has(.irpi-form) > .evga-document-toolbar {
+    border-color: var(--line-soft);
+    border-radius: 10px;
+  }
+  .document-layout:has(.irpi-form) .document-sidebar .panel {
+    padding: 14px 16px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+  }
+  .document-layout:has(.irpi-form) .document-sidebar .panel-heading {
+    margin-bottom: 10px;
+  }
+  /* В ИРПИ — серой подписью капсом, как «Примерный перечень вопросов». */
+  .document-layout:has(.irpi-form) .document-sidebar .panel-heading h3 {
+    color: var(--muted);
+    font-size: 12px !important;
+    font-weight: 600;
+    line-height: 18px !important;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .document-layout:has(.irpi-form) .anchor-link {
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 20px;
+    transition: background 0.15s;
+  }
+  .document-layout:has(.irpi-form) .anchor-link:hover {
+    background: #f1f6fa;
+    color: var(--blue);
+  }
+  .document-layout:has(.irpi-form) .anchor-link:first-child {
+    background: #eaf4fa;
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .document-layout:has(.irpi-form) .document-versions button {
+    padding: 10px 12px;
+    border-color: var(--line-soft);
+    border-radius: 8px;
+  }
+  .document-layout:has(.irpi-form) .document-versions button.selected {
+    border-color: var(--blue-line);
+    background: #f4f9fc;
+  }
+  .document-layout:has(.irpi-form) .document-history li {
+    position: relative;
+    padding: 0 0 14px 16px;
+    border-left-color: #e3e8ee;
+  }
+  .document-layout:has(.irpi-form) .document-history li::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: -6px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--blue);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+  .document-layout:has(.irpi-form) .document-history li:last-child {
+    padding-bottom: 0;
+  }
+}
+
+/* Панель документа одной строкой: слева — форма, печать и состояние;
+   справа — решения по документу и версия у края. */
+@media screen {
+  .evga-shell .evga-document-toolbar {
+    gap: 8px 12px;
+    padding: 8px 12px;
+    margin-bottom: 14px;
+  }
+  .evga-shell .evga-document-toolbar > .document-view-actions {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .evga-shell .evga-document-toolbar > .action-row,
+  .evga-shell .evga-document-toolbar:not(:has(> .tabs)) > .action-row {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0 0 0 auto;
+  }
+  .evga-shell .evga-document-toolbar .button {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+  /* Версия — у правого края строки, после кнопок решений. */
+  .evga-shell .evga-document-toolbar > .version-select {
+    margin: 0 0 0 auto;
+  }
+  .evga-shell .evga-document-toolbar .version-select .dropdown-select {
+    width: auto;
+    max-width: 240px;
+  }
+  .evga-shell .evga-document-toolbar .version-select .dropdown-select-trigger {
+    height: 32px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .evga-shell .version-select .dropdown-select-menu {
+    right: 0;
+    left: auto;
+  }
+  .evga-shell .evga-document-toolbar .version-select select {
+    width: auto;
+    min-width: 0;
+    max-width: 240px;
+    height: 32px;
+    min-height: 32px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  /* Блок этапа без содержимого не занимает отдельную строку. */
+  .evga-shell .evga-document-toolbar > .evga-workflow-actions:not(:has(.document-inner > *)) {
+    display: none;
+  }
+  .evga-shell .evga-document-toolbar > .evga-workflow-actions {
+    padding-top: 8px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  /* Состояние — цветная метка с точкой. */
+  .document-state .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .document-state .status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+.status.pending {
+  color: var(--blue);
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+}
+.status.agreed {
+  color: #0f766e;
+  border-color: #a7dcd5;
+  background: #effaf8;
+}
+.status.draft {
+  color: #586575;
+  border-color: #d8dde6;
+  background: #f5f7fa;
+}
+
+/* Участники маршрута — шаги с инициалами, ролью и цветным статусом решения. */
+.evga-document-support > .evga-document-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  font-size: 14px;
+}
+.evga-document-support > .evga-document-details > summary::-webkit-details-marker {
+  display: none;
+}
+.evga-document-support > .evga-document-details > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.evga-document-support > .evga-document-details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.review-route {
+  display: grid;
+  gap: 0;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  line-height: 18px;
+}
+.review-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+/* Линия маршрута между шагами. */
+.review-step + .review-step::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 15px;
+  height: 16px;
+  border-left: 2px solid var(--line-soft);
+}
+.review-step-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: #f5f7fa;
+  color: #586575;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.review-step-person {
+  display: grid;
+  min-width: 0;
+}
+.review-step-person strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.review-step-person > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.review-step-person q {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #4e5969;
+  quotes: "«" "»";
+}
+.review-step-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #d8dde6;
+  border-radius: 6px;
+  background: #f5f7fa;
+  color: #586575;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.review-step-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.review-step.pending .review-step-avatar {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.review-step.pending .review-step-state {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.review-step.approved .review-step-avatar,
+.review-step.signed .review-step-avatar {
+  border-color: #b7d9b1;
+  background: #f6fff4;
+  color: #28751c;
+}
+.review-step.approved .review-step-state,
+.review-step.signed .review-step-state {
+  border-color: #b7d9b1;
+  background: #f6fff4;
+  color: #28751c;
+}
+.review-step.returned .review-step-state {
+  border-color: #edcba5;
+  background: #fffaf0;
+  color: #a14d0a;
+}
+.review-step.rejected .review-step-state {
+  border-color: #f3b6b0;
+  background: #fff1f0;
+  color: #b42318;
+}
+.review-step.cancelled {
+  opacity: 0.65;
+}
+/* Участники в правой колонке: колонка узкая, состояние — под должностью, а не справа. */
+.side-participants .review-route {
+  margin: 0;
+}
+.side-participants .review-step {
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 10px;
+}
+/* Линия маршрута — от аватара до следующего шага (шаги здесь выше, чем под документом). */
+.side-participants .review-step + .review-step::before {
+  content: none;
+}
+.side-participants .review-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 40px;
+  bottom: -8px;
+  left: 13px;
+  border-left: 2px solid var(--line-soft);
+}
+.side-participants .review-step-avatar {
+  grid-row: span 2;
+  width: 28px;
+  height: 28px;
+  font-size: 10px;
+}
+.side-participants .review-step-state {
+  grid-column: 2;
+  justify-self: start;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.side-participants .related-documents a {
+  display: grid;
+  gap: 2px;
+}
+.related-documents {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--line-soft);
+}
+.related-documents a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.related-documents a:hover {
+  border-color: var(--blue-line);
+  background: #f7fbfe;
+}
+.related-document-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.related-document-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Раскрывающиеся блоки под документом — белые карточки, как разделы формы. */
+@media screen {
+  .evga-document-support > .evga-document-details {
+    margin: 12px 0 0;
+    padding: 4px 16px;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .evga-document-support > .evga-document-details[open] {
+    padding-bottom: 12px;
+  }
+  .evga-document-support > .evga-document-details > summary {
+    padding: 10px 0;
+  }
+  .document-participants > .info {
+    margin: 4px 0 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #f7f9fb;
+  }
+}
+
+/* История документа — лента событий с цветной точкой по смыслу действия. */
+.history-timeline {
+  position: relative;
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.history-timeline li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 8px 0 8px 26px;
+}
+.history-timeline li + li {
+  border-top: 1px solid var(--line-soft);
+}
+/* Вертикальная линия и точка события. */
+.history-timeline li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  border-left: 2px solid var(--line-soft);
+}
+.history-timeline li:first-child::before {
+  top: 14px;
+}
+.history-timeline li:last-child::before {
+  bottom: calc(100% - 14px);
+}
+.history-timeline li:only-child::before {
+  display: none;
+}
+.history-timeline li::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border: 2px solid #b5bfcc;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.history-timeline li.sent::after {
+  border-color: var(--blue);
+}
+.history-timeline li.approved::after {
+  border-color: #3f9b30;
+  background: #3f9b30;
+}
+.history-timeline li.returned::after {
+  border-color: #d9822b;
+  background: #d9822b;
+}
+.history-timeline li.rejected::after {
+  border-color: #d14343;
+  background: #d14343;
+}
+.history-timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.history-timeline-head strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.history-timeline-head time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.history-timeline-count {
+  padding: 0 6px;
+  border: 1px solid #d8dde6;
+  border-radius: 6px;
+  background: #f5f7fa;
+  color: #586575;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.history-timeline-actor {
+  font-size: 12px;
+  color: var(--muted);
+}
+.history-timeline-comment {
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--line);
+  border-radius: 0 6px 6px 0;
+  background: #f7f9fb;
+  font-size: 12px;
+  color: #4e5969;
+}
+
+/* Рабочая группа — в общем стиле участников: кружок с инициалами, имя,
+   метка «Руководитель», должность и организация одной строкой. */
+.record-card > .group-card {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.record-card > .group-card + .group-card {
+  margin-top: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.record-card > .group-card:not(:last-child) {
+  padding-bottom: 10px;
+}
+.group-card-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--blue-line);
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.group-card-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.record-card > .group-card strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.record-card > .group-card > div > p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+.record-card > .group-card .leader {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid #b7d9b1;
+  border-radius: 5px;
+  background: #f6fff4;
+  color: #28751c;
+  font-size: 11px;
+  font-weight: 600;
+}
+.record-card > .group-card .icon-button {
+  margin: 0;
+}
+.record-card:has(> .group-card) {
+  padding: 10px 14px;
+  border-color: var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+/* «тыс. тенге» внутри денежного поля — серым, мельче, по центру по высоте (как в макете). */
+.input-suffix:not(.plan-thousands) > span {
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+}
+.input-suffix:not(.plan-thousands) > input {
+  padding-right: 76px;
+}
+
+/* Действия подготовительного этапа: подсказка, подтверждение КВГА и кнопки — в общем стиле панели. */
+.evga-workflow-actions .preparation-flow {
+  /* Строка на всю ширину панели: общий .document-inner ограничен по ширине. */
+  width: 100%;
+  max-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  /* Кнопки — слева, предупреждение — справа одной строкой. */
+  justify-content: flex-start;
+}
+.preparation-flow > :is(.kvga-step, details, .action-row) {
+  flex: 1 0 100%;
+}
+.preparation-flow > .workflow-note {
+  order: 1;
+  flex: 0 1 auto;
+  margin-left: auto;
+  align-self: center;
+  white-space: nowrap;
+}
+.preparation-flow .button {
+  min-height: 32px;
+  padding: 0 12px;
+}
+.workflow-note {
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid #f0dfb8;
+  border-radius: 6px;
+  background: #fffbf2;
+  color: #7a5a14;
+  font-size: 12px;
+  line-height: 18px;
+}
+.kvga-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #fafbfc;
+}
+.kvga-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.kvga-step-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.kvga-step-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.kvga-step-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.kvga-step-form .dropdown-select {
+  width: 360px;
+  max-width: 100%;
+}
+.kvga-step-form .dropdown-select-trigger {
+  min-height: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+.kvga-step-comment {
+  flex: 1 0 100%;
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  color: #4e5969;
+  font-size: 12px;
+}
+
+/* «Ознакомление и ответ объекта аудита» — карточка под «Сведениями о документе», на всю ширину. */
+@media screen {
+  .document-main > .delivery-info {
+    margin: 0 0 12px;
+  }
+  .document-main > .delivery-info + .evga-document-info {
+    margin-top: 0;
+  }
+  .delivery-info .delivery-info-body {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px 24px;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .delivery-info .delivery-info-body > :not(.info) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .delivery-info .delivery-info-body > .info {
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .delivery-info .delivery-info-body > .info > span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .delivery-info .delivery-info-body > .info > strong {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+  .delivery-info .delivery-info-body > p[role="status"] {
+    padding: 7px 12px;
+    border: 1px solid #f0dfb8;
+    border-radius: 6px;
+    background: #fffbf2;
+    color: #7a5a14;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .delivery-info .delivery-info-body > .action-row {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .delivery-info .delivery-info-body .button {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+}
+@media screen and (max-width: 900px) {
+  .delivery-info .delivery-info-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* «Подтверждение КВГА» — карточка на всю ширину под панелью действий, всё в одну строку. */
+@media screen {
+  .kvga-card {
+    margin: 0 0 14px;
+    padding: 8px 12px;
+    border: 1px solid #dce3e9;
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: 0 3px 10px rgba(2, 41, 69, 0.04);
+  }
+  .kvga-card > .kvga-step {
+    /* В одну строку, пока помещается; иначе выбор и кнопка уходят ниже, вправо. */
+    flex-wrap: wrap;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .kvga-card .kvga-step-head {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .kvga-card .kvga-step-form {
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+  .kvga-card .kvga-step-form .button {
+    min-height: 32px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+  .kvga-card .kvga-step-comment {
+    flex: 1 1 auto;
+  }
+}
+@media screen and (max-width: 900px) {
+  .kvga-card .kvga-step-form {
+    flex-wrap: wrap;
+  }
+}
+.workflow-note.neutral {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+/* Предупреждение — по ширине текста, без обрезки; если не помещается рядом с кнопками,
+   переходит на следующую строку и остаётся у правого края. */
+.preparation-flow > .workflow-note {
+  flex: 0 0 auto;
+  max-width: 100%;
+  /* Ширина — по тексту; перенос внутри плашки только если текст длиннее всей строки. */
+  white-space: normal;
+}
+.preparation-flow > .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* «Создать дело встречной проверки»: две карточки — объект и список вопросов. */
+.counter-case-modal .panel + .panel {
+  margin-top: 12px;
+}
+.counter-case-modal .panel-heading {
+  margin-bottom: 14px;
+}
+.counter-case-modal .segmented {
+  margin-bottom: 16px;
+  border-color: var(--line);
+}
+.counter-case-modal .segmented > button {
+  padding: 8px 12px;
+  color: var(--text);
+  font-weight: 500;
+}
+.counter-case-modal .segmented > button.active {
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
+}
+.counter-case-modal .counter-question {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.counter-case-modal .counter-question > textarea {
+  flex: 1 1 auto;
+  min-height: 72px;
+}
+.counter-case-modal .counter-question > .icon-button {
+  flex: 0 0 auto;
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* «Контроль качества» — в стиле реестра дел: компактная шапка, панель вкладок и поиска,
+   таблица с плотными строками. Состав таблицы не меняется. */
+.quality-registry:has(> .quality-filters) {
+  gap: 12px;
+}
+.quality-registry .quality-registry-head {
+  margin-bottom: 2px;
+}
+.quality-registry .quality-registry-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+}
+.quality-registry .quality-registry-head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.quality-registry .quality-filters.panel {
+  margin: 0;
+  padding: 12px 16px;
+}
+.quality-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.quality-registry .quality-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.quality-registry .quality-tabs > button {
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.quality-registry .quality-tabs > button + button {
+  border-left: 1px solid var(--line);
+}
+.quality-registry .quality-tabs > button:hover:not(.active) {
+  background: #f5f8fb;
+}
+.quality-registry .quality-tabs > button.active {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+  box-shadow: none;
+}
+.quality-registry .quality-tab-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #eef2f6;
+  color: #4e5969;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.quality-registry .quality-tabs > button.active .quality-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.quality-search {
+  position: relative;
+  flex: 0 1 380px;
+  min-width: 240px;
+}
+.quality-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  width: 15px;
+  height: 15px;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.quality-search > input {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px 0 32px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.quality-filter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 13px;
+}
+.quality-filter-summary strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.quality-registry .quality-objects-panel {
+  padding: 0;
+  border-color: var(--line-soft);
+}
+.quality-registry .quality-objects-table thead th {
+  padding: 10px 14px;
+  background: #fafbfc;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.quality-registry .quality-objects-table tbody td {
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 18px;
+  vertical-align: top;
+}
+.quality-registry .quality-objects-table tbody tr:hover td {
+  background: #f7fafc;
+}
+.quality-registry .quality-object-link {
+  color: var(--text);
+  font-weight: 600;
+  line-height: 18px;
+}
+.quality-registry .quality-object-link:hover {
+  color: var(--blue);
+}
+.quality-registry .quality-objects-table small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.quality-registry .quality-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  border: 1px solid #d8dde6;
+  border-radius: 6px;
+  background: #f5f7fa;
+  color: #586575;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.quality-registry .quality-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.quality-registry .quality-state.working {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.quality-registry .quality-state.done {
+  border-color: #b7d9b1;
+  background: #f6fff4;
+  color: #28751c;
+}
+.quality-registry .quality-step {
+  font-size: 13px;
+  font-weight: 600;
+}
+.quality-registry .quality-objects-table td:last-child .button {
+  min-height: 32px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.quality-registry .quality-empty-state {
+  padding: 32px 16px 24px;
+}
+@media (max-width: 760px) {
+  .quality-search {
+    flex-basis: 100%;
+  }
+}
+
+/* Страница объекта в «Контроле качества»: карточка объекта и карточки этапов — в стиле
+   «Сведений о деле» и этапов на вкладке «Документы». */
+.qc-object,
+.qc-stage {
+  padding: 14px 20px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 3px 10px rgba(2, 41, 69, 0.04);
+}
+.qc-object-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.qc-object-head h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 26px;
+}
+.qc-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+.qc-fact {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+}
+.qc-fact > span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.qc-fact > strong {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.qc-object .qc-fact-wide {
+  grid-column: span 1;
+}
+.qc-empty {
+  color: var(--muted);
+  font-weight: 400 !important;
+}
+.qc-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.qc-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.qc-section-title {
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.qc-stages {
+  display: grid;
+  gap: 12px;
+}
+.qc-stage {
+  display: grid;
+  gap: 12px;
+}
+.qc-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.qc-stage-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.qc-stage-number {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--blue-line);
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+}
+.qc-stage-head > .button {
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 12px;
+}
+.qc-stage > .workflow-note {
+  justify-self: start;
+  max-width: 100%;
+}
+.qc-stage .quality-assignment {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.qc-sources > summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.qc-sources ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.qc-sources li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.qc-sources li > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.qc-form {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #fafbfc;
+}
+.qc-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.qc-form-row .dropdown-select {
+  width: 360px;
+  max-width: 100%;
+}
+.qc-form .dropdown-select-trigger {
+  min-height: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+.qc-form .button {
+  min-height: 32px;
+  padding: 0 12px;
+}
+.qc-form .field {
+  margin: 0;
+}
+.qc-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  .qc-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Подсказка этапа КК — в строке заголовка, сразу за статусом. */
+.qc-stage-head > .workflow-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 10px;
+  line-height: 18px;
+}
+
+/* Заключение КК: вкладки «Форма заключения / Документы на контроле» — переключатель
+   в начале панели действий, как вкладки на странице «Контроль качества». */
+@media screen {
+  .evga-shell .evga-document-toolbar > .document-view-tabs {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .evga-shell .evga-document-toolbar > .document-view-tabs > button {
+    height: 32px;
+    margin: 0;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: none;
+  }
+  .evga-shell .evga-document-toolbar > .document-view-tabs > button + button {
+    border-left: 1px solid var(--line);
+  }
+  .evga-shell .evga-document-toolbar > .document-view-tabs > button.active {
+    background: var(--blue);
+    color: #fff;
+  }
+  .evga-shell .evga-document-toolbar > .document-view-tabs > button:disabled:not(.active) {
+    color: #a3acb8;
+  }
+  .quality-document-workspace > .quality-document-links {
+    justify-content: space-between;
+    margin: 0 0 12px;
+  }
+  .quality-document-workspace > .quality-document-links .button {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+}
+
+/* «Документы на контроле» — карточка со списком документов этапа. */
+.qc-controlled {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 3px 10px rgba(2, 41, 69, 0.04);
+  overflow: hidden;
+}
+.qc-controlled-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.qc-controlled-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.qc-controlled-head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.qc-controlled-count {
+  color: var(--muted);
+  font-size: 13px;
+}
+.qc-controlled-count strong {
+  color: var(--text);
+}
+.qc-controlled-table {
+  border: 0;
+  border-radius: 0;
+}
+.qc-controlled-table table {
+  min-width: 760px;
+}
+.qc-controlled-table thead th {
+  padding: 10px 14px;
+  background: #fafbfc;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.qc-controlled-table tbody td {
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 18px;
+  vertical-align: middle;
+}
+.qc-controlled-table tbody tr:hover td {
+  background: #f7fafc;
+}
+.qc-controlled-table td strong {
+  display: block;
+  font-weight: 600;
+}
+.qc-controlled-table td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.qc-controlled-table td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.qc-controlled-table td:last-child .button {
+  min-height: 32px;
+  padding: 0 12px;
+}
+.qc-changed {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid #edcba5;
+  border-radius: 5px;
+  background: #fffaf0;
+  color: #a14d0a;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.qc-controlled-empty {
+  margin: 0;
+  padding: 24px 20px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Срок и период в одной строке формы — такие же карточки, как «Срок/Период» в поручении. */
+.field-pair > .object-details.section-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88px;
+  text-align: center;
+}
+.field-pair > .object-details.section-view > div {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.field-pair > .object-details.section-view strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Записи коллекций («#1») — как «Наличие степени рисков» в ИРПИ: номер в кружке слева,
+   поля по колонкам (подпись над значением), действия справа. */
+@media screen {
+  .document-main .record-row {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    grid-template-areas: "index body actions";
+    align-items: start;
+    gap: 14px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+    background: #f9fafb;
+  }
+  .document-main .record-row + .record-row {
+    margin-top: 8px;
+  }
+  .document-main .record-row > .record-index {
+    grid-area: index;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--blue-line);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .document-main .record-row > .record-actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: -2px -4px 0 0;
+  }
+  .document-main .record-row > .record-actions .icon-button {
+    min-width: 28px;
+    height: 28px;
+    padding: 4px;
+  }
+  .document-main .record-row > .record-body {
+    grid-area: body;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding-top: 2px;
+  }
+  .document-main .record-row > .record-body > .amount-total {
+    margin: 0;
+  }
+  /* Сводка записи: все поля — колонками в строку, двуязычные — двумя колонками. */
+  .document-main .record-row .record-columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    min-width: 0;
+  }
+  .document-main .record-row .record-columns :is(.bilingual, .form-grid, .locked-field) {
+    display: contents;
+  }
+  .document-main .record-row .record-columns > :is(hr, h4),
+  .document-main .record-row .record-columns .bilingual > h4 {
+    display: none;
+  }
+  .document-main .record-row .record-columns :is(.info, .field) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 200px;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .document-main .record-row .record-columns :is(.info > span, .field > .field-label) {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+  }
+  .document-main .record-row .record-columns :is(.info > strong, .read-value) {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+  /* Карточки (реестр объекта, срок) и вложения занимают всю строку. */
+  .document-main .record-row .record-columns > :not(.info, .bilingual, .form-grid, .locked-field) {
+    flex-basis: 100%;
+  }
+  .document-main .plan-object.record-row .plan-object-fields {
+    padding: 8px 0 0;
+  }
+  /*
+   * Сводка записи — строками «подпись — значение», как в учётной карточке; двуязычные
+   * значения — колонками «РУС | ҚАЗ». Звёздочки обязательности — только в окне редактирования.
+   */
+  .document-main .record-row .record-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .document-main .record-row .record-columns :is(.info, .bilingual-view) {
+    display: grid;
+    grid-template-columns: minmax(140px, 24%) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    flex: none;
+    margin: 0;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    background: none;
+  }
+  .document-main .record-row .record-columns > :first-child {
+    padding-top: 0;
+  }
+  .document-main .record-row .record-columns > :last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .document-main .record-row .record-columns :is(.info > span, .bilingual-view > h4) {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+  .document-main .record-row .record-columns .info > strong {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+  .document-main .record-row .record-columns .required-mark {
+    display: none;
+  }
+  /* Подписи всех полей сводки — одного размера (перебивает общее правило колонок). */
+  .document-main .record-row.record-card .record-columns .info > span,
+  .document-main .record-row.record-card .record-columns .bilingual-view > h4 {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .document-main .record-row.record-card {
+    background: #fff;
+  }
+  /* Карточка сведений о субъекте (по БИН) отделена от следующих полей. */
+  .document-main .document-inner > div:has(> .object-details) {
+    margin-bottom: 16px;
+  }
+}
+@media screen and (max-width: 760px) {
+  .document-main .record-row .record-columns :is(.info, .bilingual-view) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* «Учёт регистрации в ЕР СОП» — однострочная карточка, как «Подтверждение КВГА». */
+@media screen {
+  .document-main > .registration-card {
+    margin: 0 0 12px;
+  }
+  .registration-card .kvga-step > .workflow-note {
+    margin: 0 0 0 auto;
+  }
+  .registration-card .kvga-step-form > .workflow-note {
+    margin: 0;
+  }
+  .kvga-card .kvga-step-form:empty {
+    display: none;
+  }
+  /* Ознакомление объекта: ответ, обоснование и файлы — отдельной строкой под основной. */
+  .delivery-card .delivery-details {
+    order: 1;
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line-soft);
+  }
+  .delivery-card .delivery-details > .info {
+    display: grid;
+    flex: 1 1 220px;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .delivery-card .delivery-details > .info > span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .delivery-card .delivery-details > .info > strong {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+  .delivery-card .delivery-details > :not(.info) {
+    flex-basis: 100%;
+  }
+  /* Даты направления, ознакомления и решения могут не уместиться — переносятся, а не выходят за край. */
+  .delivery-card .kvga-step-head {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .delivery-card .kvga-step-meta {
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
+/* Требование: ответ объекта и проверка аудитора по пунктам, история направлений. */
+@media screen {
+  .request-card .delivery-details:empty {
+    display: none;
+  }
+  .request-card .request-details {
+    display: grid;
+    gap: 10px;
+  }
+  .request-card .request-details > .notice,
+  .request-card .request-details > .evga-document-details {
+    margin: 0;
+  }
+  .request-items {
+    display: grid;
+    gap: 8px;
+  }
+  /* Таймер до срока у текущего направления: синий, меньше суток — жёлтый, просрочка — красный. */
+  .request-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 10px;
+    padding: 2px 8px;
+    border: 1px solid var(--blue-line);
+    border-radius: 999px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    vertical-align: middle;
+  }
+  .request-timer-date {
+    font-weight: 400;
+    opacity: 0.8;
+  }
+  .request-timer-date::before {
+    content: "·";
+    margin-right: 5px;
+  }
+  .request-timer.soon {
+    border-color: #f0dfb8;
+    background: #fffbf2;
+    color: #7a5a14;
+  }
+  .request-timer.overdue {
+    border-color: #f3c7c7;
+    background: #fdf2f2;
+    color: #b42318;
+  }
+  /* Комментарий к сведениям — под перечнем документов. */
+  .document-main .document-inner > .field:has(> .request-comment) {
+    margin: 12px 0 0;
+  }
+  .request-comment {
+    min-height: 72px;
+  }
+  /* Запись «Перечня необходимых документов»: файлы объекта по пункту и решение аудитора. */
+  .request-item-files {
+    display: grid;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line-soft);
+  }
+  .request-item-files > .field-label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .request-item-files > .document-state {
+    justify-self: start;
+  }
+  .request-verdict {
+    display: inline-flex;
+    justify-self: start;
+    margin: 0;
+  }
+  .request-verdict > button {
+    flex: none;
+    min-height: 30px;
+    padding: 0 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* Отказ по пункту: причина — компактным полем под переключателем. */
+  .request-refusal-reason {
+    min-height: 64px;
+  }
+  .request-items > .action-row {
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .request-items > .action-row > .workflow-note {
+    margin: 0 auto 0 0;
+  }
+  /* Направление требования: даты строкой, ответ объекта по пунктам, решение аудитора. */
+  .request-round[open] > summary {
+    margin-bottom: 10px;
+  }
+  .request-round-facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 20px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #f7f9fb;
+  }
+  .request-round-facts > .info {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .request-round-facts > .info > span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .request-round-facts > .info > strong {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+  }
+  .request-round-block {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .request-round-block > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 13px;
+  }
+  .request-round-block > header .muted {
+    font-size: 12px;
+  }
+  .request-round-block > p {
+    margin: 0;
+  }
+  .request-round-comment {
+    padding: 8px 12px;
+    border-left: 2px solid var(--blue-line);
+    background: #f7f9fb;
+    color: #34414f;
+    font-size: 13px;
+    line-height: 19px;
+  }
+  .request-round-items {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .request-round-items > li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  .request-round-items .record-index {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--blue-line);
+    border-radius: 50%;
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .request-round-items > li > div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .request-round-items strong {
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  /* Файл — плашкой со скрепкой. */
+  .request-file-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .request-file-chips > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 3px 10px;
+    border: 1px solid #d5e4ee;
+    border-radius: 999px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-size: 12px;
+    line-height: 18px;
+    text-decoration: none;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .request-file-chips > a:hover {
+    border-color: var(--blue);
+    background: #e8f2f9;
+  }
+  .request-file-chips > a > svg {
+    flex: none;
+  }
+  .request-card .request-details > .evga-document-details > summary {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .request-items .field-label {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .request-items textarea {
+    min-height: 64px;
+  }
+}
+
+/* Дата и время: тот же календарь, что у дат, и рядом поле времени с часами. */
+.date-time-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px;
+  gap: 8px;
+  width: 100%;
+}
+.time-field input {
+  font-variant-numeric: tabular-nums;
+}
+/* Окно выбора времени — в стиле календаря: быстрые варианты, часы и минуты. */
+.date-calendar.time-picker {
+  width: 284px;
+}
+.time-picker-presets,
+.time-picker-hours,
+.time-picker-minutes {
+  display: grid;
+  gap: 4px;
+}
+.time-picker-presets {
+  grid-template-columns: repeat(4, 1fr);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.time-picker-hours {
+  grid-template-columns: repeat(6, 1fr);
+}
+.time-picker-minutes {
+  grid-template-columns: repeat(4, 1fr);
+}
+.time-picker button {
+  height: 32px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.12s;
+}
+.time-picker-presets > button {
+  height: 34px;
+  background: #f3f7fa;
+  font-weight: 600;
+}
+.time-picker-presets > button:hover,
+.time-picker-hours > button:hover,
+.time-picker-minutes > button:hover {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.time-picker-hours > button.off-hours {
+  color: #9aa5b4;
+}
+.time-picker :is(.time-picker-presets, .time-picker-hours, .time-picker-minutes) > button.selected {
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
+}
+.time-picker-label {
+  margin: 10px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.time-picker .date-calendar-foot button {
+  height: auto;
+}
+
+/* Ход исполнения — в стиле страницы объекта КК: карточка следующего шага и этапы карточками. */
+.execution-progress {
+  gap: 12px;
+}
+.execution-progress > .execution-next {
+  padding: 14px 20px 16px;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--blue);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 3px 10px rgba(2, 41, 69, 0.04);
+}
+.execution-next.suspended {
+  border-left-color: #d97706;
+}
+.execution-next .qc-object-head {
+  justify-content: flex-start;
+}
+.execution-next .qc-object-head > div {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.execution-next .qc-object-head h2 {
+  margin: 0;
+}
+.execution-next .execution-eyebrow {
+  font-size: 11px;
+}
+.execution-next .qc-object-head > .button {
+  min-height: 34px;
+  padding: 0 14px;
+}
+.execution-progress .execution-stage {
+  padding: 14px 20px 16px;
+  border: 1px solid var(--line-soft);
+}
+.execution-progress .execution-stage.current {
+  border-color: var(--blue-line);
+}
+.execution-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.execution-progress .execution-steps {
+  display: grid;
+  gap: 4px;
+}
+.execution-progress .execution-steps li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+}
+.execution-progress .execution-steps li:first-child {
+  border-top-color: transparent;
+}
+.execution-progress .execution-steps li.current {
+  border: 1px solid var(--blue-line);
+  border-radius: 8px;
+  background: var(--blue-soft);
+}
+.execution-progress .execution-steps li.current + li {
+  border-top-color: transparent;
+}
+.execution-progress .execution-marker {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  border: 1px solid #d5dde6;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+/* Шаг по желанию (аудиторские доказательства): пунктирный маркер, в счёт этапа не входит. */
+.execution-progress .execution-steps .optional .execution-marker,
+.stage-progress-steps .optional .stage-progress-dot {
+  border-style: dashed;
+}
+.execution-progress .execution-steps .optional .execution-step-text strong {
+  color: var(--muted);
+}
+.execution-progress .execution-steps .done .execution-marker {
+  border-color: #bfe3c9;
+  background: #edf8ef;
+  color: #2f8a4a;
+}
+.execution-progress .execution-steps .current .execution-marker {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+.execution-step-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.execution-step-text > strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.execution-step-text > span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.execution-progress .execution-steps .done .execution-step-text > span {
+  color: #2f8a4a;
+}
+.execution-progress .execution-steps .current strong {
+  color: var(--text);
+}
+.execution-actor {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #f1f4f8;
+  color: #4e5969;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.execution-progress .execution-steps li > .button {
+  grid-column: 4;
+  min-height: 32px;
+  padding: 0 12px;
+}
+@media (max-width: 720px) {
+  .execution-progress .execution-steps li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .execution-progress .execution-steps li > :is(.execution-actor, .button) {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .execution-next .qc-object-head {
+    flex-wrap: wrap;
+  }
+}
+
+/* Сроки и периоды — одна компактная карточка; каждый срок в своей части с разделителем. */
+.term-view {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0 0 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f9fafb;
+}
+.term-view > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 16px;
+  min-width: 0;
+}
+.term-view > div + div {
+  border-left: 1px solid var(--line-soft);
+}
+.term-view span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.term-view strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.term-view:last-child,
+.counter-card > .term-view {
+  margin-bottom: 0;
+}
+@media (max-width: 640px) {
+  .term-view {
+    grid-auto-flow: row;
+  }
+  .term-view > div + div {
+    border-top: 1px solid var(--line-soft);
+    border-left: 0;
+  }
+}
+/* Первый руководитель — тонкой строкой. */
+.leader-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f9fafb;
+}
+.leader-view > i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.leader-view > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.leader-view > strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+/* Выбранный человек везде — та же тонкая строка (поля выбора, рабочая группа, просмотр). */
+.person-chip {
+  margin: 0;
+  min-height: 46px;
+}
+.person-chip > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.person-chip > small::before {
+  content: "·";
+  margin-right: 8px;
+}
+.person-chip-badge {
+  padding: 1px 8px;
+  border: 1px solid #bfe3c9;
+  border-radius: 999px;
+  background: #f1faf3;
+  color: #24683a;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+/* «Удалить» — всегда справа по центру строки: длинные имя, метка и должность переносятся слева от
+   кнопки, а не сталкивают её на отдельную строку. */
+.person-chip:has(> .icon-button) {
+  padding-right: 48px;
+}
+/* Кружок с инициалами — слева по центру строки; перенесённые имя, метка и должность встают под
+   именем, а не под кружком. Только у строк с «Удалить» (правка): в просмотре строки раскладывают
+   свои правила (подпись слева, сводка записи), и кружок остаётся в потоке. */
+.person-chip:has(> .icon-button) {
+  position: relative;
+  padding-left: 46px;
+}
+.person-chip:has(> .icon-button) > i {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  transform: translateY(-50%);
+}
+.person-chip > .icon-button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  min-width: 28px;
+  height: 28px;
+  padding: 4px;
+  transform: translateY(-50%);
+}
+.person-chips {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.person-chips-field {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0;
+}
+.person-chips-field > .person-chips {
+  margin-top: 0;
+}
+.person-chips-field > .field-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.document-main #form-officials .collection-add {
+  margin: 0 0 8px;
+}
+.document-main #form-officials .collection-add .button {
+  min-height: 30px;
+  padding: 0 10px;
+}
+/* Связанные документы — плашками в две колонки. */
+.document-inner.linked-docs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.linked-doc {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f9fafb;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+.linked-doc:hover {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+}
+.linked-doc-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.linked-doc-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.linked-doc-text > strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+/* Пустой список («Воспрепятствования не выявлены») — одной аккуратной строкой. */
+.document-main .collection-empty {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-soft);
+  border-radius: 8px;
+  background: #f9fafb;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+}
+.linked-doc-text > small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.linked-doc .status {
+  font-size: 11px;
+}
+.linked-doc-arrow {
+  color: var(--muted);
+  transition:
+    transform 0.12s,
+    color 0.12s;
+}
+.linked-doc:hover .linked-doc-arrow {
+  color: var(--blue);
+  transform: translateX(2px);
+}
+@media (max-width: 900px) {
+  .document-inner.linked-docs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Список вопросов отчёта: строки (номер, вопрос, период, отметка ответа, «Открыть»). */
+.popup-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.popup-rows > li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #f9fafb;
+}
+.popup-rows > li:hover {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+}
+.popup-rows .record-index {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--blue-line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+}
+.popup-row-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.popup-row-title > strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.popup-row-title:hover > strong {
+  color: var(--blue);
+}
+.popup-row-title > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.popup-rows > li > .button {
+  min-height: 32px;
+  padding: 0 12px;
+}
+.popup-rows > li {
+  grid-template-columns: 26px minmax(0, 1fr) repeat(3, auto);
+}
+/* «Подробнее» — раскрыть сведения о вопросе под строкой. */
+.popup-row-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.popup-row-toggle::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+.popup-row-toggle.open::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+.popup-row-toggle:hover {
+  background: var(--blue-soft);
+}
+.popup-row-details {
+  grid-column: 1 / -1;
+  padding: 12px 4px 2px 38px;
+  border-top: 1px dashed var(--line-soft);
+}
+.popup-row-details > .irpi-question-card,
+.modal .popup-record > .irpi-question-card {
+  margin: 0;
+}
+.modal .popup-record > .irpi-question-card {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--line-soft);
+}
+.modal .popup-record {
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .popup-rows > li {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .popup-rows > li > :is(.document-state, .button) {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Реестр нарушений: светлый переключатель разделов и объекты риска строками. */
+.violation-registry .segmented.registry-switch {
+  display: inline-flex;
+  width: auto;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #eef2f6;
+}
+.violation-registry .segmented.registry-switch > button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #4e5969;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.violation-registry .segmented.registry-switch > button.active {
+  background: var(--surface);
+  color: var(--blue);
+  box-shadow: 0 1px 3px rgba(2, 41, 69, 0.12);
+}
+.violation-registry .registry-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: -44px 0 12px;
+}
+.violation-registry .registry-actions .button {
+  min-height: 32px;
+  padding: 0 12px;
+}
+.registry-risk-rows > li {
+  grid-template-columns: 26px minmax(0, 1fr) auto auto auto;
+}
+.registry-risk-rows > li > .icon-button {
+  min-width: 30px;
+  height: 30px;
+  padding: 5px;
+}
+.registry-amounts-note {
+  margin: 10px 0 0;
+}
+.evga-workflow-actions > .document-inner:has(> .registry-confirm) {
+  width: 100%;
+  max-width: none;
+}
+.registry-confirm .registry-confirmer {
+  width: 240px;
+  min-height: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+.registry-confirm > .kvga-step-comment {
+  flex: 1 0 100%;
+}
+
+/* Подписи рабочей группы отчёта — одной строкой в панели действий, кнопка справа. */
+.evga-workflow-actions > .document-inner:has(> .group-signs) {
+  width: 100%;
+  max-width: none;
+}
+.group-signs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+}
+.group-signs > .workflow-note {
+  margin: 0 0 0 auto;
+}
+.group-signs > .workflow-note + .group-sign-actions {
+  margin-left: 0;
+}
+.group-signs .kvga-step-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.group-sign-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.group-sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 3px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: #f7f9fb;
+  color: #4e5969;
+  font-size: 12px;
+}
+.group-sign > i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e3e9ef;
+  color: #4e5969;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+.group-sign.signed {
+  border-color: #bfe3c9;
+  background: #f1faf3;
+  color: #24683a;
+}
+.group-sign.signed > i {
+  background: #2f8a4a;
+  color: #fff;
+}
+.group-sign > b {
+  color: #2f8a4a;
+}
+.group-sign-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.group-sign-actions:empty {
+  display: none;
+}
+.group-sign-actions .button {
+  min-height: 32px;
+  padding: 0 12px;
+}
+/* Уведомление в ВАП: основание аудита и получатели — светлыми карточками.
+   Только внутри .basis-cards: карточка основания в окне «Создать дело» оформлена в CaseForm.css. */
+.basis-cards {
+  display: grid;
+  gap: 10px;
+}
+.basis-cards > .basis-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft, #e3e8ee);
+  border-radius: 10px;
+  background: #f8fafb;
+}
+.basis-cards > .basis-card > div > dt,
+.recipient-card > dt {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.basis-cards > .basis-card dd {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.basis-card-files {
+  grid-column: 1 / -1;
+}
+.basis-card-files dd {
+  font-weight: 400;
+}
+.recipient-card {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.28fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line-soft, #e3e8ee);
+  border-radius: 10px;
+  background: #f8fafb;
+}
+.recipient-card > dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.recipient-card .field {
+  margin: 0;
+}
+/* Подпись поля — в левой колонке карточки. */
+.recipient-card .field-label {
+  display: none;
+}
+.recipient-card input {
+  max-width: 260px;
+  background: #fff;
+}
+@media (max-width: 640px) {
+  .basis-cards > .basis-card,
+  .recipient-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Сведения в панелях документа (справка о завершении, талон, предписание и др.):
+   подпись над значением, несколько колонок — без пустого места справа. */
+.object-details.section-view.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px 24px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft, #e3e8ee);
+  border-radius: 10px;
+  background: #f8fafb;
+}
+.object-details.section-view.facts-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+}
+.object-details.section-view.facts-grid span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.object-details.section-view.facts-grid strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+/* Суммы справки о завершении — плитками. */
+.amount-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.amount-tiles > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft, #e3e8ee);
+  border-radius: 10px;
+  background: #f8fafb;
+}
+.amount-tiles dt {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.amount-tiles dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.amount-tiles dd small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.amount-tiles > .main {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+}
+.amount-tiles > .main dd {
+  color: var(--blue);
+}
+.object-details.section-view.facts-grid > .facts-wide {
+  grid-column: 1 / -1;
+}
+.object-details.section-view.facts-grid strong.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+.transferred-evidence.facts-note {
+  margin: 0 0 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-soft, #e3e8ee);
+  border-radius: 10px;
+}
+.transferred-evidence.facts-note p:first-child {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Отклонение КК этапа руководителем: причина и подтверждение. */
+.qc-decline {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #f3d0cf;
+  border-radius: 10px;
+  background: #fff8f7;
+}
+.qc-decline .qc-form-row {
+  justify-content: flex-end;
+}
+.qc-decline .field {
+  margin: 0;
+}
+.quality-assignment .qc-fact-wide {
+  grid-column: 1 / -1;
+}
+
+/*
+ * Голубая метка у названия раздела — на всех страницах, как в ИРПИ: заголовки панелей
+ * основной части и «Сведения о документе». Боковая колонка документа, вложенные подразделы
+ * карточки дела и панели внутри модальных окон — без метки.
+ */
+.content
+  .panel:not(.document-sidebar .panel):not(.case-block-body .panel):not(dialog .panel)
+  > .panel-heading
+  > h3,
+.content .evga-document-info-head > h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.content
+  .panel:not(.document-sidebar .panel):not(.case-block-body .panel):not(dialog .panel)
+  > .panel-heading
+  > h3::before,
+.content .evga-document-info-head > h3::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--beige);
+}
+
+/* Документ в режиме просмотра: каждое поле — строкой «подпись — значение» с тонким разделителем. */
+@media screen {
+  .document-panel.is-view .document-inner > .field-pair {
+    display: contents;
+  }
+  .document-panel.is-view .document-inner > :is(.info, .bilingual-view, .person-chip, .locked-field),
+  .document-panel.is-view .document-inner > .field-pair > :is(.info, .bilingual-view, .person-chip, .locked-field) {
+    display: grid;
+    grid-template-columns: minmax(140px, 26%) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 11px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 0;
+    background: none;
+  }
+  .document-panel.is-view .document-inner :is(.info > span, .bilingual-view > h4) {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 21px;
+  }
+  .document-panel.is-view .document-inner .info > strong {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+  }
+  .document-panel.is-view .document-inner .locked-field > .info {
+    display: contents;
+  }
+  .document-panel.is-view .document-inner .required-mark {
+    display: none;
+  }
+  /* Ответственное лицо: подпись слева, справа инициалы, имя и должность. Только строки прямо в
+     панели: списки людей (рабочая группа) выглядят так же, как при правке. */
+  .document-panel.is-view .document-inner > .person-chip,
+  .document-panel.is-view .document-inner > .field-pair > .person-chip {
+    grid-template-columns: minmax(140px, 26%) auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 10px;
+    padding: 8px 0;
+  }
+  .document-panel.is-view .document-inner > .person-chip > span,
+  .document-panel.is-view .document-inner > .field-pair > .person-chip > span {
+    grid-row: 1;
+    grid-column: 1;
+    margin-right: 6px;
+    font-size: 13px;
+    line-height: 21px;
+  }
+  .document-panel.is-view .document-inner > .person-chip > i,
+  .document-panel.is-view .document-inner > .field-pair > .person-chip > i {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .document-panel.is-view .document-inner > .person-chip > strong,
+  .document-panel.is-view .document-inner > .field-pair > .person-chip > strong {
+    font-weight: 500;
+  }
+  /* Два языка — колонками без рамки; метки РУС / ҚАЗ остаются. */
+  .document-panel.is-view .document-inner .bilingual-view .langs-view {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    gap: 24px;
+  }
+  .document-panel.is-view .document-inner .bilingual-view .langs-view p {
+    padding: 0;
+    line-height: 21px;
+  }
+  .document-panel.is-view .document-inner .bilingual-view .langs-view p + p {
+    padding-left: 24px;
+    margin-left: -12px;
+    border-left: 1px solid var(--line-soft);
+  }
+  .document-panel.is-view .document-inner .langs-empty {
+    color: #9aa3b2;
+    font-size: 14px;
+    line-height: 21px;
+  }
+  .document-panel.is-view .document-inner > :is(.info, .bilingual-view, .person-chip, .locked-field):first-child {
+    padding-top: 0;
+  }
+  .document-panel.is-view .document-inner > :is(.info, .bilingual-view, .person-chip, .locked-field):last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+@media screen and (max-width: 760px) {
+  .document-panel.is-view .document-inner > :is(.info, .bilingual-view, .locked-field),
+  .document-panel.is-view .document-inner > .field-pair > :is(.info, .bilingual-view, .locked-field) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .document-panel.is-view .document-inner > .person-chip,
+  .document-panel.is-view .document-inner > .field-pair > .person-chip {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .document-panel.is-view .document-inner > .person-chip > span,
+  .document-panel.is-view .document-inner > .field-pair > .person-chip > span {
+    grid-column: 1 / -1;
+  }
+  .document-panel.is-view .document-inner > .person-chip > i,
+  .document-panel.is-view .document-inner > .field-pair > .person-chip > i {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .document-panel.is-view .document-inner .bilingual-view .langs-view p + p {
+    margin: 8px 0 0;
+    padding: 8px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
+  }
+}
+
+/* Сводка записи: сроки и периоды — такими же строками «подпись — значение». */
+@media screen {
+  .document-main .record-row .record-columns .field-pair {
+    display: contents;
+  }
+  .document-main .record-row .record-columns .term-view {
+    display: contents;
+  }
+  .document-main .record-row .record-columns .term-view > div {
+    display: grid;
+    grid-template-columns: minmax(140px, 24%) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    margin: 0;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    background: none;
+  }
+  .document-main .record-row .record-columns .term-view > div > span {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .document-main .record-row .record-columns .term-view > div > strong {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    letter-spacing: 0;
+  }
+  .document-main .record-row .record-columns > :last-child:is(.field-pair, .term-view) > :last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+@media screen and (max-width: 760px) {
+  .document-main .record-row .record-columns .term-view > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+/* Сводка записи: выбранные участники — строкой, без отдельной плашки. */
+@media screen {
+  .document-main .record-row .record-columns .person-chips-field {
+    display: grid;
+    grid-template-columns: minmax(140px, 24%) minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    margin: 0;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .document-main .record-row .record-columns .person-chips-field > .field-label {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+  .document-main .record-row .record-columns .person-chips-field .person-chip {
+    min-height: 0;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+  }
+}
+@media screen and (max-width: 760px) {
+  .document-main .record-row .record-columns .person-chips-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Запись, заполняемая прямо в карточке (вопросы задания и т. п.), в просмотре — теми же
+   строками «подпись — значение»: без вложенных рамок, карточек дат и плашек. */
+@media screen {
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > :is(.object-details, .term-view, .field-pair) {
+    display: contents;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > .object-details > div,
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > .term-view > div,
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > :is(.info, .bilingual-view, .locked-field, .person-chips-field),
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > .field-pair > :is(.info, .bilingual-view, .locked-field) {
+    display: grid;
+    grid-template-columns: minmax(140px, 24%) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > .person-chips-field {
+    align-items: center;
+    padding: 6px 0;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body :is(
+      .object-details > div > span,
+      .term-view > div > span,
+      .info > span,
+      .bilingual-view > h4,
+      .person-chips-field > .field-label
+    ) {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body :is(
+      .object-details > div > strong,
+      .term-view > div > strong,
+      .info > strong
+    ) {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    letter-spacing: 0;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body .person-chips {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body .person-chip {
+    min-height: 0;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > :last-child,
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > :is(.object-details, .term-view, .field-pair):last-child > :last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > :first-child,
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > :is(.object-details, .term-view, .field-pair):first-child > :first-child {
+    padding-top: 0;
+  }
+}
+@media screen and (max-width: 760px) {
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > .object-details > div,
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > .term-view > div,
+  :is(.document-panel.is-view .record-row, .record-row.record-view) .record-body > :is(.info, .bilingual-view, .locked-field, .person-chips-field) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Просмотр: выбранные участники прямо в панели — строкой, как остальные поля. */
+@media screen {
+  .document-panel.is-view .document-inner > .person-chips-field {
+    display: grid;
+    grid-template-columns: minmax(140px, 26%) minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    margin: 0;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .document-panel.is-view .document-inner > .person-chips-field > .field-label {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 21px;
+  }
+  .document-panel.is-view .document-inner > .person-chips-field .person-chips {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+  }
+  .document-panel.is-view .document-inner > .person-chips-field .person-chip {
+    min-height: 0;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+  }
+  .document-panel.is-view .document-inner > .person-chips-field:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+@media screen and (max-width: 760px) {
+  .document-panel.is-view .document-inner > .person-chips-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Просмотр: единственное поле панели без подписи — на всю ширину. */
+@media screen {
+  .document-panel.is-view .document-inner > .bilingual-view:not(:has(> h4)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-panel.is-view .document-inner > .person-chip:not(:has(> span)) {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .document-panel.is-view .document-inner > .person-chip:not(:has(> span)) > i {
+    grid-column: 1;
+  }
+}
+
+/* Основания аудита — списком, как записи документов: номер, основание, реквизиты, файлы. */
+.basis-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.basis-list > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.basis-list > li:first-child {
+  padding-top: 0;
+}
+.basis-list > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.basis-list-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.basis-list-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.basis-list-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.basis-list-files {
+  margin-top: 4px;
+}
+.basis-list .record-index {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Просмотр записи: приложенные файлы — строкой «Файлы — название», как остальные поля. */
+@media screen {
+  .document-panel.is-view .record-row .record-body > .upload-box {
+    display: grid;
+    grid-template-columns: minmax(140px, 24%) minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    min-height: 0;
+    margin: 8px 0 0;
+    padding: 8px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line-soft);
+    border-radius: 0;
+    background: none;
+  }
+  .document-panel.is-view .record-row .record-body > .upload-box::before {
+    content: "Файлы";
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .document-panel.is-view .record-row .record-body > .upload-box > .muted {
+    margin: 0;
+    color: #9aa3b2;
+    font-size: 14px;
+  }
+}
+@media screen and (max-width: 760px) {
+  .document-panel.is-view .record-row .record-body > .upload-box {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* «Следующий документ» — той же плашкой, что «Связанные документы». */
+.next-document .next-document-link {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.next-document .next-document-link.is-new {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  cursor: default;
+}
+.next-document .next-document-link.is-new:hover {
+  border-color: var(--line-soft);
+  background: #f9fafb;
+}
+.next-document > .document-inner {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .next-document > .document-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Просмотр: сведения из дела (сетка «подпись / значение») — такими же строками, как поля. */
+@media screen {
+  .document-panel.is-view .document-inner > .object-details.section-view {
+    display: contents;
+  }
+  .document-panel.is-view .document-inner > .object-details.section-view > div {
+    display: grid;
+    grid-template-columns: minmax(140px, 26%) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    margin: 0;
+    padding: 11px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    background: none;
+  }
+  .document-panel.is-view .document-inner > .object-details.section-view > div > span {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 21px;
+  }
+  .document-panel.is-view .document-inner > .object-details.section-view > div > strong {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+  }
+  .document-panel.is-view .document-inner > .object-details.section-view:first-child > div:first-child {
+    padding-top: 0;
+  }
+  .document-panel.is-view .document-inner > .object-details.section-view:last-child > div:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+@media screen and (max-width: 760px) {
+  .document-panel.is-view .document-inner > .object-details.section-view > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Только в модели (нет в прототипе): элементы интерфейса, работающие через API. */
+.field-pair > .date-range-card.object-details.section-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88px;
+  margin: 0;
+  text-align: center;
+}
+.field-pair
+  > .date-range-card.object-details.section-view:not(.facts-grid):not(.person-card)
+  > div {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.field-pair
+  > .date-range-card.object-details.section-view:not(.facts-grid):not(.person-card)
+  > div
+  > span {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.field-pair
+  > .date-range-card.object-details.section-view:not(.facts-grid):not(.person-card)
+  > div
+  > strong {
+  padding: 0;
+}
+.account-general-panel .field-pair > .info {
+  justify-content: center;
+  align-items: center;
+  min-height: 88px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  text-align: center;
+}
+.field-pair > .date-range-card.object-details.section-view strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* КК: пояснение, почему «Замечания к соблюдению требований» зафиксированы решением по выводам. */
+.quality-remarks-hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* «Задание»: срок при правке — в одну строку. Вопрос аудиторского мероприятия при правке — карточкой: вопрос
+   в светлой шапке во всю ширину (номер — в ней же), ниже сетка полей: периоды и рабочие дни в
+   строку, участник рабочей группы — отдельной строкой. У просмотра свои строки «подпись — значение». */
+@media screen {
+  .document-main[data-kind="assignment"] #form-general:not(.is-view) .field-label {
+    font-size: 13px;
+  }
+  .document-main[data-kind="assignment"] #form-general:not(.is-view) > .document-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 14px 24px;
+  }
+  .document-main[data-kind="assignment"] #form-general:not(.is-view) > .document-inner > * {
+    min-width: 0;
+    margin: 0;
+  }
+  .document-main[data-kind="assignment"] #form-general:not(.is-view) .input-short {
+    width: 100%;
+    max-width: none;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-row {
+    position: relative;
+    display: block;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-row + .record-row {
+    margin-top: 12px;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-row > .record-index {
+    position: absolute;
+    top: 11px;
+    left: 14px;
+    z-index: 1;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-row > .record-body {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 16px;
+    padding: 0 16px 16px;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > * {
+    min-width: 0;
+    margin: 0;
+  }
+  /* Шапка: «Вопрос аудита: …» одной строкой на светлом фоне; по нажатию — сведения о вопросе. */
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > .assignment-question {
+    grid-column: 1 / -1;
+    margin: 0 -16px 2px;
+    border-bottom: 1px solid var(--line-soft);
+    background: #f7f9fb;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .assignment-question-toggle {
+    display: flex;
+    padding: 13px 16px 13px 52px;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .assignment-question-label::after {
+    content: ":";
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > .field > .field-label {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body .select-input {
+    font-size: 14px;
+  }
+  /* Сетка: периоды и рабочие дни — в строку, участник (и выбранные люди) — ниже во всю ширину. */
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > .field:has([aria-label="Период охвата вопроса"]) {
+    grid-area: 2 / 1;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > .field:has([aria-label="Период рассмотрения"]) {
+    grid-area: 2 / 2;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > .field:has(input[type="number"]) {
+    grid-area: 2 / 3;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > .field:has(.input-action) {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > .person-chips {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    margin-top: -6px;
+  }
+}
+@media screen and (max-width: 900px) {
+  .document-main[data-kind="assignment"] #form-general:not(.is-view) > .document-inner,
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-row > .record-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-main[data-kind="assignment"] #form-questions:not(.is-view) .record-body > :is(.field, .person-chips) {
+    grid-area: auto !important;
+  }
+}
+
+/* Вопрос аудита задания: строка-кнопка «Подробнее →», сведения о вопросе — отдельным окном, как
+   аудиторское заключение ВАП в ИРПИ. В просмотре — строкой «подпись — значение». */
+.assignment-question-toggle {
+  display: grid;
+  grid-template-columns: minmax(140px, 24%) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 16px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.assignment-question-toggle:hover .assignment-question-more,
+.assignment-question-toggle:focus-visible .assignment-question-more {
+  text-decoration: underline;
+}
+.assignment-question-toggle:hover {
+  background: #f1f5f9;
+}
+.assignment-question-label {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.assignment-question-toggle > strong {
+  min-width: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.assignment-question-more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* Нормы НПА — с переносами строк, как в справочнике. */
+.question-modal .question-modal-norms {
+  white-space: pre-line;
+}
+.question-modal .prev-modal-head + .prev-kz {
+  margin: -6px 0 0;
+}
+.document-panel.is-view .assignment-question {
+  border-bottom: 1px solid var(--line-soft);
+}
+@media screen and (max-width: 760px) {
+  .assignment-question-toggle {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .assignment-question-label {
+    grid-column: 1 / -1;
+  }
+}
+
+/* «Задание» в просмотре: срок — такой же строкой «подпись — значение», как рабочие дни под ним
+   и строки вопроса, а не отдельной плашкой. */
+@media screen {
+  .document-main[data-kind="assignment"] #form-general.is-view .document-inner > .term-view {
+    display: contents;
+  }
+  .document-main[data-kind="assignment"] #form-general.is-view .document-inner > .term-view > div {
+    display: grid;
+    grid-template-columns: minmax(140px, 26%) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    margin: 0;
+    padding: 0 0 11px;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 0;
+    background: none;
+  }
+  .document-main[data-kind="assignment"] #form-general.is-view .document-inner > .term-view span {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 21px;
+  }
+  .document-main[data-kind="assignment"] #form-general.is-view .document-inner > .term-view strong {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+  }
+}
+@media screen and (max-width: 760px) {
+  .document-main[data-kind="assignment"] #form-general.is-view .document-inner > .term-view > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

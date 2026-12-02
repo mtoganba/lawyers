@@ -1,0 +1,108 @@
+/* Source: supplied VGA frontend/src/document-workspace.css; copied unchanged. */
+.evga-document-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* One spacing step between the blocks of the document page, so cards never touch. */
+.document-main > .panel,
+.document-sidebar > .panel {
+  margin-bottom: 24px;
+}
+.document-main > .panel:last-child,
+.document-sidebar > .panel:last-child {
+  margin-bottom: 0;
+}
+.evga-document-toolbar .tabs {
+  margin: 0;
+  flex: 1 1 auto;
+}
+.evga-document-toolbar .action-row {
+  flex-wrap: wrap;
+  margin: 0 0 0 auto;
+}
+.evga-document-toolbar .document-version-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 100%;
+  margin-left: auto;
+}
+.document-version-actions > .version-select {
+  margin-left: 0;
+  min-width: 0;
+}
+.evga-document-toolbar .registry-confirm > .workflow-note {
+  order: 1;
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #e0ecea;
+  border-left: 3px solid #9bc5c1;
+  border-radius: 6px;
+  background: #f5faf9;
+  color: #526d7d;
+  font-size: 12px;
+  line-height: 18px;
+}
+.evga-document-details {
+  margin: 12px 0;
+}
+.evga-document-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.quality-document-links {
+  margin-bottom: 12px;
+}
+
+/* «Печатная форма»: the server PDF (spec 11.5) in the browser's PDF viewer. */
+.evga-server-print {
+  margin: 0 auto 28px;
+  max-width: 1100px;
+}
+.evga-server-print-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 12px;
+}
+.evga-server-print-note {
+  flex: 1 1 240px;
+  color: #4f6774;
+  font-size: 0.9rem;
+}
+.evga-server-print-frame {
+  display: block;
+  width: 100%;
+  height: min(1200px, calc(100vh - 220px));
+  min-height: 480px;
+  border: 1px solid #dce6ea;
+  border-radius: 6px;
+  background: #f4f7f8;
+}
+.evga-server-print-error {
+  padding: 16px;
+  border: 1px solid #f0c4c4;
+  border-radius: 6px;
+  background: #fff6f6;
+  color: #9b1c1c;
+}
+@media (max-width: 720px) {
+  .evga-server-print-frame {
+    height: 70vh;
+    min-height: 360px;
+  }
+}
+@media print {
+  .evga-document-toolbar,
+  .evga-document-support,
+  .quality-document-links {
+    display: none;
+  }
+}

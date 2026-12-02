@@ -1,0 +1,441 @@
+import * as M from './legal-model.js?v=vga-port-1';
+import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=vga-port-1';
+import { conclusionPdf } from './legal-pdf.js?v=vga-port-1';
+import { conclusionModel as legacyPrintModel } from './print-forms.js?v=vga-port-1';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const h=(tag,attrs={},...body)=>'<'+tag+Object.entries(attrs).filter(([k,v])=>v!=null&&(v!==false||k.startsWith('aria-'))).map(([k,v])=>' '+k+(v===true&&!k.startsWith('aria-')?'':'="'+esc(v)+'"')).join('')+'>'+body.flat().join('')+'</'+tag+'>';
+const btn=(action,text,attrs={},primary=false)=>h('button',{type:'button',class:'button '+(primary?'primary':'neutral'),'data-action':action,...attrs},text);
+const link=(url,text,attrs={})=>h('a',{href:url,...attrs},esc(text));
+const fmt=x=>x?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Oral',dateStyle:'short'}).format(new Date(x.includes('T')?x:x+'T12:00:00+05:00')):'—';
+const fullDate=x=>x?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Oral',dateStyle:'short',timeStyle:'short'}).format(new Date(x)):'—';
+const iconPlus='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const KEY='saq-lawyers-v1',BACKUP='saq-lawyers-before-vga-port-v1';
+let original;try{original=JSON.parse(localStorage.getItem(KEY)||'null');}catch{}
+let records=M.migrateRecords(Array.isArray(original)?original:M.initialRecords());
+const state={actor:M.ACTORS[2].name,tab:'mine',search:'',version:null,editing:false,draft:null,language:'ru',zoom:80,errors:[],row:null};
+const main=document.querySelector('main'),modal=document.querySelector('#modal'),toastNode=document.querySelector('#toast');
+const collapsed=new Map();let saveTimer,toastTimer;
+const pdfCache=new Map();let pdfMount=0;
+async function pdfEntry(model){
+ const key=JSON.stringify(model);
+ if(!pdfCache.has(key)){
+  const pending=conclusionPdf(model).then(blob=>({blob,url:URL.createObjectURL(blob)})).catch(error=>{pdfCache.delete(key);throw error;});
+  pdfCache.set(key,pending);
+  if(pdfCache.size>6){const oldest=pdfCache.keys().next().value;pdfCache.get(oldest).then(entry=>URL.revokeObjectURL(entry.url)).catch(()=>{});pdfCache.delete(oldest);}
+ }
+ return pdfCache.get(key);
+}
+async function mountPdf(){
+ const serial=++pdfMount,i=item(),v=viewVersion(i),language=state.language,actor=state.actor;
+ if(!i||!v)return;
+ try{
+  const entry=await pdfEntry(printModel(i,v,language)),frame=document.querySelector('#word-document-frame');
+  if(serial!==pdfMount||!frame||!allowed(i.id)||item()?.id!==i.id||state.language!==language||state.actor!==actor||viewVersion(item())?.number!==v.number)return;
+  frame.removeAttribute('srcdoc');frame.removeAttribute('sandbox');
+  frame.src=entry.url+'#toolbar=1&navpanes=0&view=FitH';
+  frame.dataset.pdfReady='true';
+  if(state.printAfterRender){state.printAfterRender=false;frame.addEventListener('load',()=>{if(allowed(i.id)){frame.contentWindow.focus();frame.contentWindow.print();}},{once:true});}
+ }catch(error){notify(error.message);state.printAfterRender=false;}
+}
+function route(){const p=location.hash.replace(/^#\/?/,'').split('/').map(decodeURIComponent);return {view:p[0]||'registry',id:p[1],tab:p[2]||'form',doc:p[2],sourceVersion:Number(p[3])};}
+function allowed(id){const item=records.find(x=>x.id===id);return M.canView(records,item,state.actor)?item:null;}
+function object(id){return M.groupCases(records,state.actor).find(o=>o.id===id||Object.values(o.stages).some(i=>i.id===id));}
+function item(){return allowed(route().id);}
+function viewVersion(i){return i?.vga.revisions.find(v=>v.number===state.version)||M.latest(i);}
+function currentView(i){return viewVersion(i)?.number===M.latest(i)?.number;}
+function canEdit(i){return M.editable(i,state.actor)&&currentView(i);}
+function notify(text){toastNode.textContent=text;toastNode.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastNode.classList.remove('show'),4500);}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));}catch(e){notify('Не удалось сохранить в браузере. Скачайте резервную копию через главное меню.');}}
+function backup(){try{if(!localStorage.getItem(BACKUP)&&original)localStorage.setItem(BACKUP,JSON.stringify(original));}catch{}}
+function replace(next){records[records.findIndex(x=>x.id===next.id)]=next;persist();}
+function perform(kind,data={}){const i=item();if(!i)throw Error('Дело недоступно.');const next=M.action(i,kind,state.actor,data);replace(next);state.version=null;state.editing=false;state.draft=null;state.errors=[];close();render();return next;}
+function open(title,body,footer=''){document.querySelector('#modal-content').innerHTML=h('div',{class:'modal-head'},h('h2',{id:'modal-title'},esc(title)),btn('close','×',{'aria-label':'Закрыть',class:'icon-btn'}))+h('div',{class:'modal-body'},body)+(footer?h('div',{class:'modal-footer'},footer):'');if(!modal.open)modal.showModal();}
+function close(){if(modal.open)modal.close();state.row=null;state.archive=null;}
+function download(name,data,type='text/plain;charset=utf-8'){const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function flush(){clearTimeout(saveTimer);if(state.editing&&state.draft&&allowed(state.editId||route().id)&&M.editable(allowed(state.editId||route().id),state.actor))saveDraft(true);}
+function go(hash){flush();state.errors=[];state.editing=false;state.editId=null;state.draft=null;state.version=null;close();if(location.hash===hash)render();else location.hash=hash;document.querySelector('#sidebar').classList.remove('open');}
+const objectUrl=o=>'#/object/'+encodeURIComponent(o.id);
+const reviewUrl=i=> '#/review/'+encodeURIComponent(i.id)+'/form';
+const sourceUrl=(i,d,n)=>'#/source/'+encodeURIComponent(i.id)+'/'+encodeURIComponent(d.id)+'/'+n;
+function badge(status,demo=false){const tone=status==='Активный'||status==='Завершено'?'active':/Отклон|Возвращ|доработ/.test(status)?'returned':'pending';return h('span',{class:'status '+tone},esc(status)+(demo?' · демо':''));}
+function fact(label,value,wide=false){return h('div',{class:'qc-fact'+(wide?' qc-fact-wide':'')},h('span',{},esc(label)),h('strong',{},esc(value||'—')));}
+function unavailable(){main.innerHTML=h('section',{class:'panel quality-empty-state'},h('h2',{},'Дело недоступно'),h('p',{},'Вернитесь в реестр и выберите доступную юридическую экспертизу.'),btn('home','К реестру'));}
+function registry(){
+ const rows=M.queue(records,state.actor),visible=rows.filter(r=>M.inTab(r,state.tab)&&M.search(r,state.search)),tab=M.TABS[state.tab];
+ const tabs=Object.entries(M.TABS).map(([key,t])=>btn('tab',esc(t.title)+h('span',{class:'quality-tab-count'},rows.filter(r=>M.inTab(r,key)).length),{role:'tab','aria-selected':state.tab===key,class:state.tab===key?'active':'','data-tab':key})).join('');
+ const filter=h('section',{class:'panel quality-filters','aria-label':'Поиск и фильтры'},h('div',{class:'quality-filter-row'},h('div',{class:'quality-tabs',role:'tablist','aria-label':'Объекты юридической экспертизы'},tabs),h('label',{class:'quality-search'},'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>','<input id="registry-search" aria-label="Поиск объекта" placeholder="Наименование, БИН или номер мероприятия" value="'+esc(state.search)+'">')),h('div',{class:'quality-filter-summary'},h('span',{},esc(tab.description)),h('span',{role:'status','aria-live':'polite'},'Найдено: ',h('strong',{},visible.length))));
+ const body=visible.length?table(['Объект аудита','Этап','Следующий шаг','Ответственный','Действие'],visible.map(r=>[
+  link(objectUrl(r),r.name,{class:'quality-object-link'})+h('small',{},esc(r.event)+' · БИН '+esc(r.bin)),
+  h('strong',{},'Юридическая экспертиза '+r.level)+h('small',{},r.level===2?'Основной этап':'Заключительный этап'),
+  h('span',{class:'quality-state '+r.tone},esc(r.state))+h('strong',{class:'quality-step'},esc(r.step))+h('small',{},esc(r.detail)),
+  esc(r.responsible||'—'),link(objectUrl(r),'Открыть объект →',{class:'button neutral'})
+ ]),'quality-objects-table'):h('div',{class:'quality-empty-state'},h('h4',{},state.search?'Объекты не найдены':tab.emptyTitle),h('p',{},state.search?'Измените условия поиска.':tab.emptyText),state.tab!=='all'?btn('show-all','Показать все объекты'):'');
+ main.innerHTML=h('div',{class:'quality-registry legal-vga'},h('div',{class:'quality-registry-head'},h('h2',{},'Юридическая экспертиза'),h('p',{},M.isHead(records,state.actor)?'Что требует действия и кто продолжает работу':'Дела, поступившие вам в работу')),filter,h('section',{class:'panel quality-objects-panel','aria-label':'Реестр объектов юридической экспертизы'},body));
+}
+function table(cols,rows,cls=''){return h('div',{class:'table-wrap'},h('table',{class:cls},h('thead',{},h('tr',{},cols.map(c=>h('th',{},esc(c))))),h('tbody',{},rows.map(row=>h('tr',{},row.map(cell=>h('td',{},cell)))))));}
+function stage(o,level){
+ const i=o.stages[level],v=M.latest(i),s=M.step(i,level,state.actor),head=i&&state.actor===M.headOf(i),declined=i?.vga.declined;
+ const action=i&&!declined?(v?link(reviewUrl(i),'Открыть заключение',{class:'button neutral'}):i.assigned===state.actor?btn('create','Создать заключение',{'data-item':i.id},true):''):'';
+ const docs=i?h('details',{class:'qc-sources'},h('summary',{},i.documents.length+' '+(i.documents.length===1?'документ':i.documents.length<5?'документа':'документов')),h('ul',{},i.documents.map(d=>h('li',{},link(sourceUrl(i,d,d.version),d.title),h('span',{},'v'+d.version))))):h('strong',{class:'qc-empty'},'Пока нет');
+ const facts=(i?fact('Дело юридической экспертизы','№ '+i.id):'')+h('div',{class:'qc-fact'},h('span',{},'Руководитель юридической экспертизы'),h('strong',{},esc(i?M.headOf(i):M.HEAD)),head&&!declined?btn('show-head','Изменить',{class:'qc-link','data-item':i.id}):'')+fact('Ответственный юрист',i?.assigned||'Не назначен')+h('div',{class:'qc-fact'},h('span',{},'Документы этапа'),docs)+(declined?fact('Юридическая экспертиза отклонена · '+fullDate(declined.at)+' · '+declined.by,declined.reason,true):'');
+ let assign='';
+ if(head&&!declined){
+  const select=h('select',{name:'expert',class:'select','aria-label':(i.assigned?'Новый юрист':'Юрист')+' — юридическая экспертиза '+level},h('option',{value:''},i.assigned?'Новый юрист: не выбран':'Юрист: не выбран'),M.ACTORS.filter(a=>a.role==='Юрист'&&a.name!==i.assigned).map(a=>h('option',{value:a.name},esc(a.name))));
+  const reason=h('label',{class:'field','data-assignment-reason':true,hidden:true},h('span',{class:'field-label'},'Причина замены юриста ',h('b',{class:'required'},'*')),'<textarea name="reason" placeholder="Укажите причину замены" disabled></textarea>');
+  const decline=!v||M.DRAFTS.includes(v.status)?btn('decline','Отклонить экспертизу',{'data-item':i.id}):'';
+  assign=h('form',{class:'qc-form','data-assignment':i.id},h('div',{class:'qc-form-row'},select,h('button',{type:'submit',class:'button '+(i.assigned?'neutral':'primary'),disabled:true},i.assigned?'Заменить юриста':'Назначить юриста'),decline),i.assigned?reason:'');
+ }
+ const content=h('header',{class:'qc-stage-head'},h('span',{class:'qc-stage-number'},level),h('h3',{},level===2?'Основной этап':'Заключительный этап'),badge(declined?'Отклонена':v?.status||(i?'В работе':'Материалы не поступили'),Boolean(v?.expertMark||v?.headMark)),h('p',{class:'workflow-note neutral',role:'status'},esc(s.step)),action)+h('div',{class:'quality-assignment'},h('div',{class:'qc-facts'},facts),assign,i&&archiveEntries(i).length?h('div',{class:'action-row'},btn('archive','Архив заключений',{'data-item':i.id})):'' ,!i&&M.isHead(records,state.actor)?h('div',{class:'stage-footnote'},h('span',{},'Комплект появится после передачи документов из ВГА.'),btn('receive','Тестовая передача документов',{'data-object':o.id,'data-level':level,class:'qc-link'})):'');
+ return h('section',{class:'qc-stage','aria-label':'Юридическая экспертиза '+level},content);
+}
+function objectPage(o){
+ main.innerHTML=h('div',{class:'quality-registry legal-vga'},h('div',{class:'page-toolbar'},btn('home','← Все объекты'),btn('progress','Ход исполнения',{'data-item':o.id})),h('section',{class:'qc-object'},h('div',{class:'qc-object-head'},h('h2',{},esc(o.name)),badge(Object.values(o.stages).every(x=>M.latest(x)?.status==='Активный')?'Рассмотрено':'Открыто')),h('div',{class:'qc-facts'},fact('Регистрационный номер',o.event),fact('БИН',o.bin),fact('Цель (предмет) аудита',o.purpose||'—',true))),h('h3',{class:'qc-section-title'},'Заключения юридической экспертизы'),h('div',{class:'qc-stages'},[2,3].filter(n=>M.isHead(records,state.actor)||o.stages[n]).map(n=>stage(o,n))));
+}
+function archiveEntries(i){
+ const entries=[];
+ if(i.legacySource&&Object.keys(i.legacySource.assessments||{}).length)entries.push({label:'Исходная форма до переноса',legacy:{...i,...i.legacySource,documents:i.vga.revisions[0]?.sources||i.documents}});
+ for(const entry of i.vga.archivedConclusions){
+  if(entry.legacy)entries.push({label:entry.label,legacy:{...i,...entry.legacy}});
+  for(const v of entry.revisions||[])entries.push({label:entry.label+' · версия №'+v.number,version:v});
+ }
+ return entries;
+}
+function archiveDialog(i,index=0,language='ru'){
+ const entries=archiveEntries(i),entry=entries[index];if(!entry)return;
+ const model=entry.legacy?legacyPrintModel(entry.legacy,undefined,language):printModel(i,entry.version,language);
+ state.archive={id:i.id,index,language,model};
+ open('Архив заключений',h('p',{},'Сохранённые материалы доступны только для просмотра.')+h('div',{class:'action-row'},entries.map((entry,n)=>btn('archive-version',esc(entry.label),{'data-item':i.id,'data-index':n},index===n)))+h('div',{class:'action-row'},['ru','kz'].map(lang=>btn('archive-language',lang.toUpperCase(),{'data-item':i.id,'data-language':lang},language===lang)))+h('iframe',{title:'Архивная печатная форма',class:'archive-frame',sandbox:'allow-same-origin allow-modals',srcdoc:conclusionPreviewHtml(model,90)}),btn('archive-word','Скачать Word',{'data-item':i.id})+btn('close','Закрыть'));
+}
+function pathValue(values,path){return path.split('.').reduce((a,k)=>a?.[k],values);}
+function setValue(values,path,value){const keys=path.split('.');let target=values;for(const k of keys.slice(0,-1))target=target[k]??=(/^\d+$/.test(k)?[]:{});target[keys.at(-1)]=value;}
+function fieldNode(f,values,base,editing){
+ if(f.hidden)return '';const path=base+'.'+f.key,locked=!editing||f.readOnly,error=state.errors.find(e=>e.path===path)?.message;
+ const label=esc(f.label)+(f.required?h('b',{class:'required'},' *'):'');
+ if(f.type==='bilingual'){
+  if(locked){
+   const ru=values[f.key+'Ru']||'',kz=values[f.key+'Kz']||'';
+   return h('div',{class:'bilingual-view full'},h('h4',{},label),ru||kz?h('div',{class:'langs-view'},h('p',{},h('i',{},'РУС'),esc(ru||'—')),h('p',{},h('i',{},'ҚАЗ'),esc(kz||'—'))):h('p',{class:'langs-empty'},'Не заполнено'));
+  }
+  return h('div',{class:'bilingual full'},h('h4',{},label),['Kz','Ru'].map((suffix,index)=>h('label',{class:'field'},h('span',{class:'field-label'},index?'На русском':'Қазақша'),h('textarea',{'data-field':path+suffix,lang:index?'ru':'kk','aria-label':f.label+' — '+(index?'На русском':'Қазақша'),placeholder:index?'Добавить описание':'Сипаттама қосу'},esc(values[f.key+suffix]||'')))) ,error?h('p',{class:'error'},esc(error)):'');
+ }
+ const value=values[f.key];
+ if(locked)return h('div',{class:'info '+(f.half?'half':'full')},h('span',{},label),h('strong',{class:'read-value'},esc(f.type==='date'?fmt(value):f.type==='boolean'?(value?'Да':'Нет'):f.choices?.find(c=>c.value===value)?.ru||value||'—')));
+ let control;
+ if(f.type==='select')control=h('select',{'data-field':path,'aria-label':f.label},h('option',{value:''},esc(f.placeholder||'Выберите')),f.options.map(option=>h('option',{value:option,selected:String(value)===option},esc(f.choices?.find(c=>c.value===option)?.ru||option))));
+ else if(f.type==='long')control=h('textarea',{'data-field':path,'aria-label':f.label,placeholder:'Добавить описание'},esc(value||''));
+ else if(f.type==='boolean'){
+  const decision=state.draft?.conclusion?.decision,forced=base==='requirementRemarks'&&['Без замечаний','С замечаниями'].includes(decision);
+  return h('label',{class:'check-option full'},'<input type="checkbox" data-field="'+esc(path)+'" '+(value?'checked ':'')+(forced?'disabled ':'')+' aria-label="'+esc(f.label)+'">',h('span',{},label),forced?h('small',{},'Определяется решением по выводам'):'');
+ }else control='<input type="'+(f.type==='date'?'date':f.type==='number'?'number':'text')+'" data-field="'+esc(path)+'" aria-label="'+esc(f.label)+'" value="'+esc(value??'')+'" '+(f.type==='number'?'min="0" step="any"':'')+'>';
+ return h('label',{class:'field '+(f.half?'half':'full')},h('span',{class:'field-label'},label),control,error?h('span',{class:'field-error'},esc(error)):'');
+}
+function fields(section,values,base,editing){return h('div',{class:'form-grid legal-fields'},section.fields.map(f=>fieldNode(f,values,base,editing)));}
+function progressFor(section,values){
+ const fields=section.fields.filter(f=>f.required&&!f.hidden&&!f.readOnly);
+ const rows=section.collection?(values||[]):[values||{}];
+ return {total:fields.length*rows.length,filled:rows.reduce((n,r)=>n+fields.filter(f=>String(r[f.type==='bilingual'?f.key+'Ru':f.key]??'').trim()).length,0)};
+}
+function panel(key,title,body,actions='',progress=null){
+ const i=item(),v=viewVersion(i),id=(i?.id||'')+'|'+(v?.number||0),closed=collapsed.get(id)?.has(key);
+ const counter=progress?.total?h('span',{class:'section-progress '+(progress.filled===progress.total?'is-done':'')},'Заполнено '+progress.filled+'/'+progress.total+' обязательных полей'):'';
+ return h('section',{id:'form-'+key,class:'panel document-panel is-collapsible'+(closed?' is-collapsed':'')},h('div',{class:'panel-heading'},h('h3',{},btn('collapse',h('span',{},esc(title)),{class:'panel-toggle','data-panel':key,'aria-expanded':!closed,title:closed?'Развернуть раздел':'Свернуть раздел'})),counter||actions?h('div',{class:'panel-heading-actions'},counter,actions):''),h('div',{class:'document-inner panel-body'},body));
+}
+function collection(section,rows,editing){
+ if(!rows.length)return h('p',{class:'muted'},'Записей пока нет');
+ return rows.map((r,index)=>h('article',{class:'record-card',id:'record-'+section.key+'-'+index},h('div',{class:'record-top'},h('h4',{},String(index+1)+'. '+esc(r.question||r.document||section.title)),editing?h('div',{class:'action-row'},btn('edit-row','Изменить',{'data-section':section.key,'data-index':index}),btn('remove-row','Удалить',{'data-section':section.key,'data-index':index})):''),fields(section,r,section.key+'.'+index,false))).join('');
+}
+function formPanel(i,v){
+ const values=state.editing?state.draft:v.values,schema=M.QUALITY_FORMS[i.level],editing=state.editing&&canEdit(i);
+ const html=schema.sections.filter(s=>!s.embedded&&(s.view||s.fields.some(f=>!f.hidden))).map(s=>{
+  let body='',actions='';
+  if(s.view==='qualityExpert')body=h('div',{class:'object-details section-view'},h('div',{},h('span',{},'ФИО'),h('strong',{},esc(v.owner||i.assigned))),h('div',{},h('span',{},'Должность'),h('strong',{},'Юрист')),h('div',{},h('span',{},'Организация'),h('strong',{},'Правовое подразделение · демонстрация')));
+  else if(s.view==='violations')body=(i.violations||[]).length?table(['Пункт отчёта','Вопрос программы','Норма НПА','Сумма, тенге',''],i.violations.map((r,index)=>[esc(r.paragraph),esc(r.question||r.questionId),esc(r.npaRu||'—'),esc(r.reimbursement||0),btn('violation','Подробнее',{'data-index':index})])):h('p',{class:'muted'},'В переданном комплекте сведения о нарушениях отсутствуют.');
+  else if(s.collection){body=collection(s,values[s.key]||[],editing);if(editing)actions=btn('add-row',iconPlus+'Добавить',{'data-section':s.key});}
+  else body=fields(s,values[s.key]||{},s.key,editing);
+  if(s.key==='requirementRemarks'&&(values.requirementRemarks.present||values.remarks.length)){
+   const remarks=schema.sections.find(x=>x.key==='remarks');
+   body+=h('div',{class:'embedded-collection'},h('div',{class:'embedded-collection-head'},h('h4',{},'Замечания к документам (при наличии)'),editing?btn('add-row',iconPlus+'Добавить',{'data-section':'remarks'}):''),collection(remarks,values.remarks,editing));
+  }
+  return (s.heading?h('h2',{class:'document-heading'},esc(s.heading)):'')+panel(s.key,s.title,body,actions,s.view?null:progressFor(s,values[s.key]));
+ }).join('');
+ return (M.hasRemarks(i)&&currentView(i)?remarksPanel(i,v):'')+html+panel('attachments','Вложения',h('div',{class:'attachments'},v.attachments.map((f,index)=>h('div',{class:'attachment'},h('span',{},esc(f.name)),btn('download-attachment','Скачать',{'data-index':index}),editing?btn('remove-attachment','Удалить',{'data-index':index}):'')),editing?h('label',{class:'file-attach'},'Прикрепить файл<input type="file" id="legal-attachment" accept=".pdf,.docx,.xlsx,.txt,.png,.jpg,.jpeg" hidden multiple>'):'',h('small',{class:'muted'},'PDF, DOCX, XLSX, TXT, PNG, JPG · до 1 МБ на файл')))+(editing?h('div',{class:'action-row end'},btn('save','Сохранить',{},true)):'')+panel('history','История документа',historyHtml(v.history.length?v.history:i.history));
+}
+function historyHtml(events){return h('ol',{class:'history-timeline'},events.map(e=>h('li',{class:/возвращ|отклон/i.test(e.action)?'returned':'sent'},h('div',{class:'history-timeline-head'},h('strong',{},esc(e.action)),h('time',{},fullDate(e.time))),h('span',{class:'history-timeline-actor'},esc(e.author)),e.detail?h('p',{class:'history-timeline-comment'},esc(e.detail)):'')));}
+function remarksPanel(i,v){
+ const documents=h('ul',{class:'remarks-check-docs'},i.documents.map(d=>{
+  const old=v.sources.find(x=>x.id===d.id);
+  return h('li',{},esc(d.title),h('small',{},old?.version===d.version?' · версия '+d.version+', без изменений':' · доработан: версия '+old?.version+' → '+d.version));
+ }));
+ const remarks=h('ol',{class:'remarks-check-list'},v.values.remarks.map(r=>h('li',{},h('p',{},esc(r.document+': '+(r.remarkRu||r.remarkKz))))));
+ return panel('approved-remarks','Замечания юридической экспертизы',h('p',{class:'remarks-check-lead'},'Заключение утверждено с замечаниями. Повторная юридическая экспертиза не проводится: аудитор устраняет замечания в документах этапа новыми редакциями и продолжает процесс — ответственность за устранение на аудиторе.')+documents+remarks);
+}
+function sourceTable(i,v){
+ return h('section',{class:'qc-controlled'},h('header',{class:'qc-controlled-head'},h('div',{},h('h3',{},'Документы на контроле'),h('p',{},(i.level===2?'Основной':'Заключительный')+' этап: документы, которые входят в комплект юридической экспертизы этапа.')),h('span',{class:'qc-controlled-count'},'Документов: ',h('strong',{},v.sources.length))),table(['Документ','Версия на экспертизе','Текущая версия','Статус',''],v.sources.map(d=>{const latest=i.documents.find(x=>x.id===d.id);return [h('strong',{},esc(d.title))+h('small',{},esc(d.number)),'v'+d.version+(latest.version!==d.version?h('span',{class:'qc-changed'},'есть новая версия'):''),'v'+latest.version,badge('Активный'),link(sourceUrl(i,d,d.version),'Открыть версию на экспертизе',{class:'button neutral'})];}),'qc-controlled-table'));
+}
+function workflowButtons(i,v){
+ if(!currentView(i))return '';
+ const own=i.assigned===state.actor&&v.owner===state.actor,head=M.headOf(i)===state.actor;
+ if(state.editing)return h('span',{class:'autosave-state',role:'status'},'Черновик сохраняется автоматически')+btn('clear','Очистить все')+btn('save','Сохранить',{},true);
+ let out='';
+ if(own&&M.DRAFTS.includes(v.status))out+=btn('edit','Редактировать')+btn('sign','Подписать · демо',{},true);
+ if(own&&v.status==='Подписан')out+=btn('submit','Направить руководителю',{},true)+btn('revise','Новая редакция');
+ if(own&&v.status==='Отклонен')out+=btn('revise','Новая редакция',{},true);
+ if(v.status==='На утверждении'){
+  if(head)out+=btn('approve','Утвердить · демо',{},true)+btn('return','Вернуть на доработку')+btn('reject','Отклонить заключение');
+  if(own)out+=btn('recall','Отозвать');
+ }
+ if(own&&v.status==='Активный'&&!M.hasRemarks(i)&&M.sourceChanged(i))out+=btn('renew','Повторная экспертиза',{},true);
+ if(v.status==='Активный')out+=btn('source-correction','Получить исправления аудитора · демо');
+ return out;
+}
+function summary(i,v){
+ const meta=h('section',{class:'panel evga-document-info','aria-label':'Сведения о документе'},h('h3',{class:'doc-summary-title'},'Сведения о документе'),h('div',{class:'meta-status'},badge('Версия №'+v.number),badge(v.status,Boolean(v.expertMark||v.headMark))),h('span',{class:'evga-document-info-caption'},'Документ'),h('div',{class:'document-inner evga-document-info-grid'},fact('Регистрационный номер',v.status==='Активный'?i.id:'Не присвоен',true),fact('Дело',i.event),fact('Дата создания',fullDate(v.createdAt)),fact('Автор',v.owner||i.assigned,true),fact('Ответственное лицо',i.assigned,true)),h('div',{class:'evga-document-audit'},h('span',{class:'evga-document-info-caption'},'Аудит'),h('div',{class:'document-inner evga-document-info-grid'},fact('Объект аудита',i.name,true),fact('БИН',i.bin),fact('Период аудита',i.auditPeriod||'—'),fact('Сроки аудита',i.auditDuration||'—'),fact('Тип аудита',i.auditType||'Аудит соответствия'),fact('Признак ДСП','Нет'))));
+ const nav=M.QUALITY_FORMS[i.level].sections.filter(s=>!s.embedded&&(s.view||s.fields.some(f=>!f.hidden))).map(s=>btn('scroll','• '+esc(s.title),{class:'anchor-link','data-section':s.key}));
+ nav.push(btn('scroll','• Вложения',{class:'anchor-link','data-section':'attachments'}));
+ const versions=[...i.vga.revisions].reverse().map(r=>btn('version',h('strong',{},'Версия №'+r.number)+h('span',{},esc(r.status))+h('time',{},fullDate(r.createdAt)),{class:v.number===r.number?'selected':'','data-version':r.number,disabled:state.editing}));
+ const participants=h('div',{class:'document-participants side-participants'},fact('Юрист',v.owner),fact('Руководитель',v.route?.head||M.headOf(i)),v.expertMark?fact('Подпись юриста · демонстрация',fullDate(v.expertMark.at)):'',v.headMark?fact('Утверждение · демонстрация',fullDate(v.headMark.at)):'',v.legacy?h('p',{class:'muted'},'Результат перенесён из прежнего макета. Реальная ЭЦП отсутствует.'):'',h('p',{},'Связанные документы'),v.sources.map(d=>link(sourceUrl(i,d,d.version),d.title)));
+ return meta+h('section',{class:'panel'},h('h3',{},'Разделы'),h('nav',{'aria-label':'Разделы документа'},nav))+h('section',{class:'panel'},h('h3',{},'Версии документа'),h('nav',{class:'document-versions','aria-label':'Версии документа'},versions))+h('section',{class:'panel'},h('h3',{},'Участники и связанные документы'),participants);
+}
+function printView(i,v){
+ const model=printModel(i,v,state.language);
+ return h('section',{class:'evga-server-print'},h('div',{class:'evga-server-print-bar'},h('div',{class:'print-language-switch',role:'group','aria-label':'Язык печатной формы'},btn('language','RU',{'data-language':'ru','aria-pressed':state.language==='ru',class:state.language==='ru'?'active':''}),btn('language','KZ',{'data-language':'kz','aria-pressed':state.language==='kz',class:state.language==='kz'?'active':''})),h('p',{class:'evga-server-print-note'},v.status==='Активный'?'Сохранённая редакция · демонстрация без реальной ЭЦП':'Проект: сформирован по текущим данным с отметкой «Проект»'),btn('pdf','Скачать PDF'),btn('word','Скачать Word · '+state.language.toUpperCase()),btn('print','Печать')),h('section',{class:'word-viewer','aria-label':'Просмотр печатной формы'},h('iframe',{id:'word-document-frame',title:'Печатная форма юридического заключения',class:'word-document-frame',sandbox:'allow-same-origin allow-modals',srcdoc:conclusionPreviewHtml(model,state.zoom)})));
+}
+function detail(i){
+ const v=viewVersion(i);if(!v){go(objectUrl(object(i.id)));return;}
+ const r=route(),view=r.tab;
+ const tabs=h('nav',{class:'tabs document-view-tabs','aria-label':'Представление заключения'},btn('view','Форма заключения',{'data-view':'form',class:view==='form'?'active':''}),btn('view','Документы на контроле',{'data-view':'sources',class:view==='sources'?'active':''}));
+ const selector=h('select',{'aria-label':'Версия документа',id:'document-version',disabled:state.editing},i.vga.revisions.map(x=>h('option',{value:x.number,selected:v.number===x.number},'Версия №'+x.number+' · '+x.status)));
+ const toolbar=h('div',{class:'page-toolbar evga-document-toolbar'},tabs,h('div',{class:'document-view-actions'},btn('view',view==='print'?'Электронная форма':'Печатная форма',{'data-view':view==='print'?'form':'print'}),btn('print','Печать'),badge(v.status,Boolean(v.expertMark||v.headMark))),h('div',{class:'action-row'},workflowButtons(i,v)),h('div',{class:'document-version-actions'},selector));
+ const error=state.errors.length?h('div',{class:'error-box',role:'alert',tabindex:-1},h('strong',{},'Проверьте заполнение'),h('ul',{},state.errors.map(e=>h('li',{},esc(e.message))))):'';
+ const body=view==='print'?printView(i,v):view==='sources'?sourceTable(i,v):h('div',{class:'document-layout'},h('div',{class:'document-main'},error,M.sourceChanged(i)&&!M.hasRemarks(i)?h('p',{class:'workflow-note',role:'status'},'Комплект изменился: в заключении сохранены прежние версии. Для подписания нужна актуальная редакция.'):'',formPanel(i,v)),h('aside',{class:'document-sidebar','aria-label':'Сведения, навигация и участники документа',tabindex:0},summary(i,v)));
+ main.innerHTML=h('div',{class:'legal-vga quality-document-workspace'},h('div',{class:'action-row quality-document-links'},btn('object','← К объекту юридической экспертизы'),btn('progress','Ход исполнения')),toolbar,h('div',{class:'document-title'},h('h2',{},'Юридическое заключение'),h('p',{},'Юридическая экспертиза '+i.level+' · '+(i.level===2?'Основной этап':'Заключительный этап')+' · '+esc(i.id))),body);
+}
+function renderSource(i){
+ const r=route(),current=i.documents.find(d=>d.id===r.doc);
+ const version=current?.version===r.sourceVersion?current:current?.history?.find(v=>v.version===r.sourceVersion)||i.vga.revisions.flatMap(v=>v.sources).find(d=>d.id===r.doc&&d.version===r.sourceVersion);
+ if(!version){unavailable();return;}
+ const versions=[...(current.history||[]),current].sort((a,b)=>b.version-a.version);
+ main.innerHTML=h('div',{class:'legal-vga quality-document-workspace'},h('div',{class:'page-toolbar'},btn('object','← К объекту юридической экспертизы'),M.latest(i)?link(reviewUrl(i),'К заключению',{class:'button neutral'}):''),h('section',{class:'panel'},h('div',{class:'document-title'},h('h2',{},esc(version.title)),badge('Версия №'+version.version)),h('p',{class:'workflow-note neutral'},'Документ из переданного комплекта ВГА. В макете показан демонстрационный фрагмент.'),h('div',{class:'object-details'},fact('Номер',version.number),fact('Объект аудита',i.name),fact('Дата',fmt(version.date))),h('div',{class:'action-row'},h('select',{id:'source-version','aria-label':'Версия исходного документа'},versions.map(v=>h('option',{value:v.version,selected:v.version===r.sourceVersion},'Версия №'+v.version+' · '+fmt(v.date)))),btn('source-download','Скачать фрагмент TXT')),h('article',{class:'source-document'},h('h3',{},esc(version.title)),h('p',{},esc(version.content||'Демонстрационный документ. Содержание будет загружаться из модуля ВГА после подключения интеграции.')),h('p',{},'Связано с аудиторским мероприятием № '+esc(i.event)))));
+}
+function progressPage(o){
+ main.innerHTML=h('div',{class:'quality-registry legal-vga'},h('div',{class:'page-toolbar'},btn('object','← К объекту юридической экспертизы')),h('h2',{},esc(o.name)),h('h3',{},'Ход исполнения'),[2,3].filter(n=>o.stages[n]).map(n=>{
+  const i=o.stages[n],v=M.latest(i),s=M.step(i,n,state.actor);
+  return h('section',{class:'panel'},h('div',{class:'panel-heading'},h('h3',{},n===2?'Основной этап':'Заключительный этап'),badge(s.state)),h('p',{},esc(s.step)),h('ol',{class:'quality-flow'},['Комплект поступил','Назначение юриста','Подготовка заключения','Подпись юриста · демо','Рассмотрение руководителем','Результат'].map((text,index)=>h('li',{class:(index===0||index===1&&i.assigned||index===2&&v||index===3&&v?.expertMark||index===4&&v?.route||index===5&&v?.status==='Активный')?'done':''},esc(text)))),table(['Документ','Номер','Дата','Версия',''],i.documents.map(d=>[esc(d.title),esc(d.number),fmt(d.date),'v'+d.version,link(sourceUrl(i,d,d.version),'Открыть',{class:'button neutral'})])),v?link(reviewUrl(i),'Открыть заключение',{class:'button neutral'}):'');
+ }),h('section',{class:'panel'},h('h3',{},'История рассмотрения'),historyHtml(Object.values(o.stages).flatMap(x=>x.history).sort((a,b)=>b.time.localeCompare(a.time)))));
+}
+function renderActor(){
+ const select=document.querySelector('#actor-select');
+ select.innerHTML=M.ACTORS.map(a=>h('option',{value:a.name,selected:state.actor===a.name},a.name+(M.isHead(records,a.name)?' · руководитель':' · юрист'))).join('');
+ document.querySelector('#actor-name').textContent=state.actor;
+ document.querySelector('#actor-role').textContent=M.isHead(records,state.actor)?'Руководитель юридической экспертизы':'Юрист';
+ document.querySelector('#actor-avatar').textContent=state.actor.split(' ').slice(0,2).map(x=>x[0]).join('');
+}
+function render(){
+ const r=route();renderActor();
+ const icons={grid:'<rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/>',scale:'<path d="M12 3v17m-5 1h10M5 7h14M6 7l-4 8h8L6 7Zm12 0-4 8h8l-4-8Z"/>',checklist:'<rect x="5" y="3" width="15" height="19" rx="2"/><path d="M8 8h9M8 13h9M8 18h9"/>',link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3v.1"/>'};
+ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">'+(icons[el.dataset.icon]||icons.grid)+'</svg>');
+ if(r.view==='registry'||!r.id&&r.view!=='templates')registry();
+ else if(r.view==='object'){const o=object(r.id);o?objectPage(o):unavailable();}
+ else if(r.view==='review'){const i=allowed(r.id);i?detail(i):unavailable();}
+ else if(r.view==='source'){const i=allowed(r.id);i?renderSource(i):unavailable();}
+ else if(r.view==='progress'){const o=object(r.id);o?progressPage(o):unavailable();}
+ else if(r.view==='templates'){main.innerHTML=h('div',{class:'legal-vga'},h('div',{class:'page-toolbar'},btn('home','К реестру')),h('h2',{},'Формы юридической экспертизы'),h('p',{class:'muted'},'Структура форм перенесена из ВГА для основного и заключительного этапов.'),[2,3].map(n=>h('section',{class:'panel'},h('h3',{},'Юридическая экспертиза '+n),h('ul',{},M.QUALITY_FORMS[n].sections.filter(s=>!s.embedded&&(s.view||s.fields.some(f=>!f.hidden))).map(s=>h('li',{},esc(s.title)))))));}
+ else unavailable();
+ if(r.view==='review'&&r.tab==='print'&&item())mountPdf();else pdfMount++;
+}
+function saveDraft(quiet=false){
+ clearTimeout(saveTimer);const i=allowed(state.editId||route().id);
+ if(!i||!state.draft||!M.editable(i,state.actor))return;
+ try{
+  const next=M.action(i,'save',state.actor,{values:state.draft});replace(next);
+  state.draft=M.clone(M.latest(next).values);
+  if(quiet){document.querySelectorAll('.autosave-state').forEach(el=>el.textContent='Сохранено автоматически · '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));}
+  else {state.editing=false;state.editId=null;state.errors=[];render();notify('Изменения сохранены');}
+ }catch(e){notify(e.message);}
+}
+function beginEdit(i){state.version=null;state.editing=true;state.editId=i.id;state.draft=M.clone(M.latest(i).values);state.errors=[];render();}
+function showErrors(i,errors){
+ state.errors=errors;
+ if(M.editable(i,state.actor)){state.editing=true;state.editId=i.id;state.draft=M.clone(M.latest(i).values);}
+ render();for(const error of errors){const key=error.path.split('.')[0],section=document.getElementById('form-'+(key==='remarks'?'requirementRemarks':key));section?.classList.remove('is-collapsed');}
+ document.querySelector('.error-box')?.focus();
+}
+function reasonDialog(kind,title,description,id){
+ state.pendingAction={kind,id};open(title,h('p',{},esc(description)),btn('close','Отмена')+btn('confirm-reason','Подтвердить',{},true));
+ document.querySelector('.modal-body').insertAdjacentHTML('beforeend',h('label',{class:'field'},h('span',{class:'field-label'},'Причина ',h('b',{class:'required'},'*')),h('textarea',{id:'action-reason','aria-label':'Причина',placeholder:'Укажите причину'},'')));
+}
+function rowDialog(sectionKey,index=null){
+ const i=item();if(!i||!canEdit(i)||!state.editing)return;
+ const section=M.QUALITY_FORMS[i.level].sections.find(s=>s.key===sectionKey);
+ state.row={sectionKey,index,values:index==null?{id:crypto.randomUUID()}:M.clone(state.draft[sectionKey][index])};
+ const row=state.row;
+ open(index==null?'Добавить запись':'Изменить запись',h('p',{},esc(section.title)),btn('close','Отмена')+btn('save-row','Сохранить',{},true));
+ state.row=row;
+ document.querySelector('.modal-body').insertAdjacentHTML('beforeend',h('div',{'data-row-editor':true},fields(section,row.values,'row',true)));
+}
+function sampleDialog(values={}){
+ const o=values.object;
+ state.sampleObject=o||null;
+ open('Тестовая передача комплекта из ВГА',h('p',{},'Демонстрационный комплект для основного или заключительного этапа.'),btn('close','Отмена')+btn('confirm-sample','Добавить комплект',{},true));
+ document.querySelector('.modal-body').insertAdjacentHTML('beforeend',h('div',{class:'form-grid'},h('label',{class:'field full'},h('span',{},'Уровень экспертизы'),h('select',{id:'sample-level'},[2,3].map(n=>h('option',{value:n,selected:values.level===n},'Юридическая экспертиза '+n)))),h('label',{class:'field full'},h('span',{},'Наименование объекта'),'<input id="sample-name" value="'+esc(o?.name||'ГУ «Учебный центр развития»')+'">'),h('label',{class:'field half'},h('span',{},'БИН объекта'),'<input id="sample-bin" value="'+esc(o?.bin||'000000001008')+'" maxlength="12">'),h('label',{class:'field half'},h('span',{},'Номер мероприятия'),'<input id="sample-event" value="'+esc(o?.event||'30101-26-00021-ТА')+'">')));
+}
+function exportRegistry(){
+ const allowed=M.visible(records,state.actor),rows=M.queue(records,state.actor).filter(r=>M.inTab(r,state.tab)&&M.search(r,state.search));
+ const ids=new Set(rows.flatMap(r=>Object.values(r.stages).map(i=>i.id)));
+ const quote=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+ const csv=[['Номер экспертизы','Объект','БИН','Мероприятие','Уровень','Статус','Исполнитель'],...allowed.filter(i=>ids.has(i.id)).map(i=>[i.id,i.name,i.bin,i.event,'Юридическая экспертиза '+i.level,M.latest(i)?.status||'Новая',i.assigned])];
+ download('Реестр-юридической-экспертизы.csv','\uFEFF'+csv.map(r=>r.map(quote).join(';')).join('\r\n'),'text/csv;charset=utf-8');
+}
+async function word(){
+ const i=item(),v=viewVersion(i);if(!i||!v)return;flush();
+ const model=printModel(i,v,state.language);const blob=await conclusionWord(model);if(!allowed(i.id))return;download(conclusionFilename(model),blob,blob.type);notify('Печатная форма Word сформирована');
+}
+function updateAssignment(form){
+ const selected=Boolean(form.elements.expert.value),reason=form.querySelector('[data-assignment-reason]');
+ if(reason){reason.hidden=!selected;form.elements.reason.disabled=!selected;form.elements.reason.required=selected;}
+ form.querySelector('button[type="submit"]').disabled=!selected||Boolean(reason&&!form.elements.reason.value.trim());
+}
+document.addEventListener('submit',e=>{
+ const form=e.target.closest('[data-assignment]');if(!form)return;e.preventDefault();
+ const i=allowed(form.dataset.assignment);if(!i)return;
+ try{replace(M.action(i,'assign',state.actor,{name:form.elements.expert.value,reason:form.elements.reason?.value||''}));render();notify('Ответственный юрист назначен');}catch(error){notify(error.message);}
+});
+document.addEventListener('input',e=>{
+ const el=e.target,assignment=el.closest('[data-assignment]');
+ if(assignment){updateAssignment(assignment);return;}
+ if(el.id==='registry-search'){
+  const caret=el.selectionStart;state.search=el.value;registry();const input=document.querySelector('#registry-search');input.focus();input.setSelectionRange(caret,caret);return;
+ }
+ if(!el.dataset.field)return;
+ if(el.dataset.field.startsWith('row.')&&state.row){setValue(state.row.values,el.dataset.field.slice(4),el.type==='checkbox'?el.checked:el.value);return;}
+ if(!state.editing||!state.draft||!canEdit(item()))return;
+ setValue(state.draft,el.dataset.field,el.type==='checkbox'?el.checked:el.value);
+ document.querySelectorAll('.autosave-state').forEach(n=>n.textContent='Есть несохранённые правки…');
+ clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveDraft(true),600);
+});
+document.addEventListener('change',async e=>{
+ const el=e.target;
+ if(el.id==='actor-select'){flush();close();Object.assign(state,{actor:el.value,version:null,editing:false,draft:null,editId:null,errors:[],actionItem:null,pendingAction:null});render();return;}
+ if(el.id==='document-version'){state.version=Number(el.value);state.errors=[];render();return;}
+ if(el.id==='source-version'){const i=item(),d=i.documents.find(d=>d.id===route().doc);go(sourceUrl(i,d,Number(el.value)));return;}
+ if(el.dataset.field==='conclusion.decision'&&state.draft){state.draft=M.alignValues(state.draft);const y=window.scrollY;render();window.scrollTo(0,y);saveDraft(true);return;}
+ if(el.dataset.field==='requirementRemarks.present'&&state.draft){state.draft.requirementRemarks.present=el.checked;const y=window.scrollY;render();window.scrollTo(0,y);saveDraft(true);return;}
+ if(el.id==='legal-attachment'){
+  flush();const i=item();if(!i||!canEdit(i))return;
+  for(const file of el.files){
+   if(!/\.(pdf|docx|xlsx|txt|png|jpe?g)$/i.test(file.name)||file.size>1048576){notify('Допустимы PDF, DOCX, XLSX, TXT, PNG, JPG до 1 МБ.');continue;}
+   try{
+    const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});
+    const current=allowed(i.id);if(!current||!M.editable(current,state.actor))return;
+    replace(M.action(current,'attach',state.actor,{file:{name:file.name,size:file.size,type:file.type,data}}));
+   }catch(error){notify(error.message);}
+  }
+  render();
+ }
+});
+document.addEventListener('click',async e=>{
+ const anchor=e.target.closest('a[href^="#/"]');
+ if(anchor&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();go(anchor.getAttribute('href'));return;}
+ const button=e.target.closest('button,[data-action],a[data-nav]');if(!button||button.disabled)return;
+ if(button.dataset.nav){e.preventDefault();go('#/registry');return;}
+ const name=button.dataset.action;if(!name)return;
+ const explicit=button.dataset.item,scope=explicit?allowed(explicit):item();
+ if(explicit&&!scope)return;
+ try{
+  if(name==='home'){go('#/registry');return;}
+  if(name==='main-menu'){
+   open('Юридическая экспертиза',h('div',{class:'menu-options'},btn('home','Реестр экспертиз'),btn('export','Выгрузить реестр'),M.isHead(records,state.actor)?btn('sample','Тестовый комплект из ВГА'):'',btn('backup','Скачать резервную копию')),btn('close','Закрыть'));return;
+  }
+  if(name==='close'){close();return;}
+  if(name==='tab'){flush();state.tab=button.dataset.tab;registry();return;}
+  if(name==='show-all'){state.tab='all';registry();return;}
+  if(name==='templates'){go('#/templates');return;}
+  if(name==='sidebar-collapse'){const side=document.querySelector('#sidebar'),closed=side.classList.toggle('collapsed');button.setAttribute('aria-expanded',String(!closed));button.setAttribute('aria-label',closed?'Развернуть меню':'Свернуть меню');button.querySelector('span').textContent=closed?'›':'‹';return;}
+  if(name==='menu'){document.querySelector('#sidebar').classList.toggle('open');return;}
+  if(name==='help'){open('Как работать с юридической экспертизой',h('div',{class:'help-step'},h('strong',{},'Маршрут по образцу ВГА'),h('p',{},'Руководитель назначает юриста. Юрист создаёт и заполняет заключение, выполняет демонстрационное подписание и направляет руководителю. Руководитель утверждает, возвращает на доработку или отклоняет заключение.'))+h('div',{class:'help-step'},h('strong',{},'После утверждения с замечаниями'),h('p',{},'Аудитор исправляет документы без повторной юридической экспертизы. Результат, замечания и прежние редакции сохраняются.'))+h('div',{class:'help-step'},h('p',{},'ВГА и настоящая ЭЦП не подключены. Это демонстрационный модуль.')),btn('close','Понятно'));return;}
+  if(name==='sample'){if(M.isHead(records,state.actor))sampleDialog();return;}
+  if(name==='receive'){if(M.isHead(records,state.actor))sampleDialog({object:object(button.dataset.object),level:Number(button.dataset.level)});return;}
+  if(name==='confirm-sample'){
+   if(!M.isHead(records,state.actor))return;
+   const next=M.createPacket(records,{level:document.querySelector('#sample-level').value,name:document.querySelector('#sample-name').value,bin:document.querySelector('#sample-bin').value,event:document.querySelector('#sample-event').value});
+   records.unshift(next);persist();close();go(objectUrl(next));return;
+  }
+  if(name==='export'){exportRegistry();return;}
+  if(name==='backup'){download('Юридическая-экспертиза-резервная-копия.json',localStorage.getItem(BACKUP)||JSON.stringify(records,null,2),'application/json');return;}
+  if(!scope&& !['confirm-reason','confirm-head'].includes(name))return;
+  if(name==='object'){const o=object(scope.id);if(o)go(objectUrl(o));return;}
+  if(name==='progress'){const o=object(scope.id);if(o)go('#/progress/'+encodeURIComponent(o.id));return;}
+  if(name==='create'){const next=M.action(scope,'create',state.actor);replace(next);go(reviewUrl(next));beginEdit(next);return;}
+  if(name==='archive'||name==='archive-version'||name==='archive-language'){archiveDialog(scope,name==='archive-version'?Number(button.dataset.index):state.archive?.index||0,name==='archive-language'?button.dataset.language:state.archive?.language||'ru');return;}
+  if(name==='archive-word'){const archive=state.archive;if(archive&&allowed(archive.id)){const blob=await conclusionWord(archive.model);if(allowed(archive.id))download(conclusionFilename(archive.model),blob);}return;}
+  if(name==='show-head'){
+   state.pendingAction={kind:'change-head',id:scope.id};
+   open('Заменить руководителя юридической экспертизы',h('label',{class:'field'},h('span',{},'Новый руководитель'),h('select',{id:'new-head'},h('option',{value:''},'Выберите руководителя'),M.HEADS.filter(n=>n!==M.headOf(scope)).map(n=>h('option',{value:n},esc(n))))),btn('close','Отмена')+btn('confirm-head','Заменить руководителя',{},true));
+   document.querySelector('.modal-body').insertAdjacentHTML('beforeend',h('label',{class:'field'},h('span',{},'Причина замены ',h('b',{class:'required'},'*')),h('textarea',{id:'action-reason','aria-label':'Причина замены'},'')));return;
+  }
+  if(name==='confirm-head'){const pending=state.pendingAction,i=allowed(pending?.id);if(i){replace(M.action(i,'change-head',state.actor,{name:document.querySelector('#new-head').value,reason:document.querySelector('#action-reason').value}));close();render();}return;}
+  if(name==='decline'){reasonDialog('decline','Отклонить юридическую экспертизу этапа','Заключения по этапу не будет. Укажите причину отклонения.',scope.id);return;}
+  if(name==='confirm-reason'){const pending=state.pendingAction,i=allowed(pending?.id);if(i){replace(M.action(i,pending.kind,state.actor,{reason:document.querySelector('#action-reason').value}));state.version=null;state.editing=false;state.draft=null;close();render();}return;}
+  if(name==='edit'){beginEdit(scope);return;}
+  if(name==='save'){saveDraft();return;}
+  if(name==='clear'){
+   open('Очистить все',h('p',{},'Очистить введённые поля документа? Сохранённая версия останется без изменений до сохранения.'),btn('close','Отмена')+btn('confirm-clear','Очистить',{},true));return;
+  }
+  if(name==='confirm-clear'){
+   const schema=M.QUALITY_FORMS[scope.level];
+   for(const s of schema.sections)if(!s.view&&!s.collection)for(const f of s.fields)if(!f.hidden&&!f.readOnly){if(f.type==='bilingual'){state.draft[s.key][f.key+'Ru']='';state.draft[s.key][f.key+'Kz']='';}else state.draft[s.key][f.key]=f.type==='boolean'?false:'';}
+   state.draft.coverage=[];state.draft.remarks=[];close();render();return;
+  }
+  if(name==='view'){
+   flush();state.editing=false;state.draft=null;location.hash='#/review/'+encodeURIComponent(scope.id)+'/'+button.dataset.view;return;
+  }
+  if(name==='version'){state.version=Number(button.dataset.version);state.errors=[];render();return;}
+  if(name==='collapse'){
+   const v=viewVersion(scope),key=scope.id+'|'+v.number,set=collapsed.get(key)||new Set(),id=button.dataset.panel;
+   if(set.has(id))set.delete(id);else set.add(id);collapsed.set(key,set);
+   const section=document.getElementById('form-'+id);section.classList.toggle('is-collapsed',set.has(id));button.setAttribute('aria-expanded',String(!set.has(id)));return;
+  }
+  if(name==='scroll'){
+   const section=document.getElementById('form-'+button.dataset.section);section?.classList.remove('is-collapsed');section?.querySelector('.panel-toggle')?.setAttribute('aria-expanded','true');section?.scrollIntoView({behavior:'smooth',block:'start'});return;
+  }
+  if(name==='add-row'||name==='edit-row'){rowDialog(button.dataset.section,name==='edit-row'?Number(button.dataset.index):null);return;}
+  if(name==='save-row'){
+   const row=state.row;if(!row)return;
+   const section=M.QUALITY_FORMS[scope.level].sections.find(s=>s.key===row.sectionKey);
+   const missing=section.fields.find(f=>f.required&&!f.hidden&&!String(row.values[f.type==='bilingual'?f.key+'Ru':f.key]??'').trim());if(missing){notify('Заполните «'+missing.label+'».');return;}
+   if(row.sectionKey==='coverage'&&['reimbursement','restoration','procedural'].some(k=>Number(row.values[k])<0)){notify('Суммы не могут быть отрицательными.');return;}
+   if(row.index==null)state.draft[row.sectionKey].push(row.values);else state.draft[row.sectionKey][row.index]=row.values;
+   close();render();saveDraft(true);return;
+  }
+  if(name==='remove-row'){state.draft[button.dataset.section].splice(Number(button.dataset.index),1);render();saveDraft(true);return;}
+  if(name==='sign'){
+   flush();const i=allowed(scope.id),errors=M.errorsFor(i);if(errors.length){showErrors(i,errors);return;}replace(M.action(i,'sign',state.actor));state.editing=false;state.draft=null;render();return;
+  }
+  if(name==='submit'){flush();replace(M.action(allowed(scope.id),'submit',state.actor));render();return;}
+  if(name==='approve'){open('Утверждение юридического заключения',h('p',{},'Выполнить демонстрационное утверждение заключения? Реальная ЭЦП не применяется.'),btn('close','Отмена')+btn('confirm-approve','Утвердить · демо',{},true));return;}
+  if(name==='confirm-approve'){replace(M.action(scope,'approve',state.actor));close();render();return;}
+  if(['return','reject','recall','source-correction'].includes(name)){reasonDialog(name,{'return':'Вернуть заключение на доработку','reject':'Отклонить заключение','recall':'Отозвать заключение','source-correction':'Исправления аудитора · демонстрация'}[name],name==='source-correction'?'Опишите исправления, чтобы показать новые версии документов из ВГА. Настоящий обмен с ВГА сейчас не выполняется.':'Укажите причину решения.',scope.id);return;}
+  if(['revise','renew'].includes(name)){const next=M.action(scope,name,state.actor);replace(next);state.version=null;beginEdit(next);return;}
+  if(name==='language'){state.language=button.dataset.language;render();return;}
+  if(name==='zoom'){state.zoom=Math.max(50,Math.min(125,state.zoom+Number(button.dataset.step)));render();return;}
+  if(name==='word'){await word();return;}
+  if(name==='pdf'){
+   const model=printModel(scope,viewVersion(scope),state.language),entry=await pdfEntry(model);
+   if(allowed(scope.id))download(conclusionFilename(model).replace(/\.docx$/i,'.pdf'),entry.blob);return;
+  }
+  if(name==='print'){
+   flush();if(route().tab!=='print'){state.printAfterRender=true;location.hash='#/review/'+encodeURIComponent(scope.id)+'/print';return;}
+   const frame=document.querySelector('#word-document-frame');
+   if(frame?.dataset.pdfReady){frame.contentWindow.focus();frame.contentWindow.print();}else {state.printAfterRender=true;mountPdf();}return;
+  }
+  if(name==='download-attachment'){
+   const f=viewVersion(scope).attachments[Number(button.dataset.index)];if(f?.data){const a=document.createElement('a');a.href=f.data;a.download=f.name;a.click();}return;
+  }
+  if(name==='remove-attachment'){replace(M.action(scope,'remove-attachment',state.actor,{index:Number(button.dataset.index)}));render();return;}
+  if(name==='source-download'){const r=route(),d=scope.documents.find(d=>d.id===r.doc),v=d.version===r.sourceVersion?d:d.history.find(v=>v.version===r.sourceVersion);if(v)download(v.title+'-v'+v.version+'.txt',document.querySelector('.source-document').innerText);return;}
+  if(name==='violation'){const r=scope.violations[Number(button.dataset.index)];open('Нарушение',table(['Сведение','Значение'],Object.entries(r).map(([k,v])=>[esc(k),esc(v)])),btn('close','Закрыть'));return;}
+ }catch(error){notify(error.message||'Не удалось выполнить действие.');}
+});
+window.addEventListener('hashchange',()=>{flush();if(state.editId!==route().id){state.editing=false;state.draft=null;state.editId=null;}state.errors=[];render();window.scrollTo(0,0);});
+window.addEventListener('pagehide',flush);
+backup();render();persist();
