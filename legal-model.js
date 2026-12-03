@@ -1,4 +1,4 @@
-import { STAFF, seedData, expertiseDocuments } from './core.js?v=no-final-summary-1';
+import { STAFF, expertiseDocuments } from './core.js?v=no-final-summary-1';
 import { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=registry-form-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment };
 export const HEAD = 'Ахметова Алия Маратовна';
@@ -8,7 +8,7 @@ export const DRAFTS = ['Открыто', 'Проект', 'На доработк�
 export const DECISIONS = { 'Без замечаний': 'Соответствуют', 'С замечаниями': 'Соответствуют с замечаниями', 'Не соответствуют': 'Не соответствуют' };
 export const TABS = {
  mine: {title:'Мои действия',description:'Объекты и этапы, по которым действие требуется от вашей учётной записи.',emptyTitle:'Сейчас от вас не требуется действие',emptyText:'Здесь появятся объекты, когда вам потребуется назначить юриста, подготовить или рассмотреть заключение.'},
- legal:{title:'В работе ЮЭ',description:'Переданные комплекты: назначение юриста, подготовка и рассмотрение заключений.',emptyTitle:'В работе ЮЭ пока нет комплектов',emptyText:'Комплект появится после передачи аудитором на юридическую экспертизу.'},
+ legal:{title:'В работе ЮЭ',description:'Задания: назначение юриста, подготовка и рассмотрение заключений.',emptyTitle:'В работе ЮЭ пока нет заданий',emptyText:'Пока ВГА не подключена, руководитель создаёт демонстрационные задания вручную.'},
  auditor:{title:'Ожидаем аудитора',description:'Материалы готовятся, ожидают передачи или исправления замечаний.',emptyTitle:'Нет объектов, ожидающих аудитора',emptyText:'Здесь появятся объекты, по которым аудитор готовит материалы или исправляет замечания.'},
  all:{title:'Все объекты',description:'Текущий шаг по каждому доступному объекту.',emptyTitle:'Объекты не найдены',emptyText:'Здесь появятся доступные вам аудиторские мероприятия.'}
 };
@@ -92,7 +92,18 @@ export function migrateRecords(input) {
   return upgradeForms(item);
  });
 }
-export const initialRecords = () => migrateRecords(seedData());
+export const initialRecords = () => [];
+const retiredDemoObjects = new Set([
+ 'ГУ «Учебный центр государственных закупок»',
+ 'ГУ «Центр развития городской инфраструктуры»',
+ 'ГУ «Учебный центр бухгалтерского учёта»',
+ 'АО «Региональная сервисная компания»',
+ 'ГУ «Центр образовательных программ»',
+ 'ГУ «Учебный центр инфраструктуры»'
+].map(normalizeObjectName));
+function normalizeObjectName(name){return String(name||'').toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[«»„“”"']/g,'').replace(/\s+/g,' ').trim();}
+// Applied once to existing browser data; the same objects can be created manually later.
+export const removeRequestedDemoTasks = records => records.filter(item=>!retiredDemoObjects.has(normalizeObjectName(item.name)));
 export function alignValues(values) {
  const next=clone(values), decision=next.conclusion.decision;
  if(decision==='Без замечаний'){next.requirementRemarks.present=false;next.remarks=[];}
@@ -195,19 +206,21 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
  const status=latest(item)?.status;item.status=item.vga.declined||status==='Активный'?'completed':status==='На утверждении'?'review':item.assigned?'work':'new';
  return item;
 }
-export function createPacket(records,values,now=new Date().toISOString()){
+export function createPacket(records,values,now=new Date().toISOString(),actor=HEAD){
+ assert(isHead(records,actor),'Создание задания доступно только руководителю юридической экспертизы.');
  const level=Number(values.level);assert([2,3].includes(level),'Доступны только юридическая экспертиза 2 и 3.');
- assert(values.name?.trim()&&/^\d{12}$/.test(values.bin||'')&&values.event?.trim(),'Укажите наименование, БИН из 12 цифр и номер мероприятия.');
- assert(!records.some(x=>x.bin===values.bin&&x.event===values.event&&x.level===level),'Комплект этого этапа уже существует.');
- const item=clone(initialRecords().find(x=>x.level===level));const n=Math.max(12,...records.map(x=>Number(x.id.split('-').at(-1))||0))+1;
- Object.assign(item,{id:'ЮЭ-'+now.slice(0,4)+'-'+String(n).padStart(4,'0'),name:values.name.trim(),bin:values.bin,event:values.event.trim(),purpose:values.purpose||'',purposeKz:values.purposeKz||'',purposeDemo:false,level,assigned:'',head:HEAD,status:'new',received:now.slice(0,10),history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false});
- item.documents=item.documents.map(d=>({...d,number:d.id.toUpperCase()+'-'+item.event,version:1,date:item.received,history:[]}));
- item.vga={schemaVersion:1,revisions:[],archivedConclusions:[],declined:null};delete item.legacySource;
- auditPurpose(item);event(item,'Комплект поступил из ВГА · демо','Юридическая экспертиза '+level,'ВГА · демонстрация',now);return item;
+ const name=String(values.name||'').trim(),bin=String(values.bin||'').trim(),auditEvent=String(values.event||'').trim();
+ assert(name&&/^\d{12}$/.test(bin)&&auditEvent,'Укажите наименование, БИН из 12 цифр и номер мероприятия.');
+ assert(!records.some(x=>x.bin===bin&&x.event.trim()===auditEvent&&x.level===level),'Задание этого этапа уже существует.');
+ const n=Math.max(12,...records.map(x=>Number(x.id.split('-').at(-1))||0))+1;
+ const item={id:'ЮЭ-'+now.slice(0,4)+'-'+String(n).padStart(4,'0'),name,nameKz:String(values.nameKz||'').trim(),bin,event:auditEvent,purpose:String(values.purpose||'').trim(),purposeKz:String(values.purposeKz||'').trim(),purposeDemo:false,level,assigned:'',head:actor,status:'new',received:now.slice(0,10),origin:'manual-demo',directions:[],iteration:1,auditor:'Аудитор · демо',auditGroup:[],programQuestions:[],violations:[],history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false,vga:{schemaVersion:2,revisions:[],archivedConclusions:[],declined:null}};
+ const specs=level===2?[['report','Аудиторский отчёт','АО','Основной документ'],['register','Реестр нарушений','РН','Приложение'],['proof','Аудиторские доказательства','АД','Подтверждающие материалы']]:[['conclusion','Аудиторское заключение','АЗ','Основной документ'],['instruction','Предписание на устранение нарушений','П','Итоговый документ']];
+ item.documents=specs.map(([id,title,prefix,kind])=>({id,title,number:prefix+'-'+item.event,kind,version:1,date:item.received,history:[],content:'Демонстрационный документ ручного задания. Интеграция с ВГА не подключена.'}));
+ auditPurpose(item);event(item,'Задание создано вручную · демо','Юридическая экспертиза '+level,actor,now);return item;
 }
 export function groupCases(records,actor){
  const map=new Map();
- for(const item of visible(records,actor)){const key=item.bin+'|'+item.event;if(!map.has(key))map.set(key,{id:item.id,key,name:item.name,nameKz:item.nameKz||'',bin:item.bin,event:item.event,purpose:item.purpose||'',stages:{}});map.get(key).stages[item.level]=item;}
+ for(const item of visible(records,actor)){const key=item.bin+'|'+item.event;if(!map.has(key))map.set(key,{id:item.id,key,name:item.name,nameKz:item.nameKz||'',bin:item.bin,event:item.event,purpose:item.purpose||'',purposeKz:item.purposeKz||'',stages:{}});map.get(key).stages[item.level]=item;}
  return [...map.values()];
 }
 export function step(item,level,actor){

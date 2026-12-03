@@ -484,3 +484,10 @@ main#main { padding:24px 25px 40px; }
  .legal-vga .evga-document-toolbar > .document-view-tabs { max-width:100%;overflow-x:auto; }
  .legal-vga .document-view-tabs > button { flex-shrink:0; }
 }
+
+/* Manual demo intake is visible only in the head's registry. */
+.legal-vga .quality-registry-head { display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap; }
+.legal-vga .manual-task-notice { margin:0;color:var(--muted);font-size:13px;line-height:1.6; }
+#modal .manual-task-description { margin:0 0 18px;line-height:1.6; }
+#modal .manual-task-fields .bilingual { padding-top:16px;border-top:1px solid var(--line); }
+#modal .manual-task-fields .bilingual h4 { margin:0;font-size:15px;line-height:1.5; }

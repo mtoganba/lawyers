@@ -23,6 +23,36 @@ function wordXml(bytes){
 }
 const T='2026-12-02T05:00:00.000Z';
 const packet=(level=2)=>M.createPacket([],{name:'Тестовый объект',bin:'000000001008',event:'ТЕСТ-'+level,level},T);
+test('новый реестр пуст, адресная очистка удаляет задания шести объектов на обоих этапах и сохраняет другие дела',()=>{
+ assert.deepEqual(M.initialRecords(),[]);
+ const old=seedData(),extra={...old[0],id:'ЮЭ-2026-0099',name:'Другой объект'},sameObjectStage3={...old[0],id:'ЮЭ-2026-0100',level:3};
+ const before=M.clone([...old,extra,sameObjectStage3]);
+ assert.deepEqual(M.removeRequestedDemoTasks(before),[extra]);
+ assert.deepEqual(before,[...old,extra,sameObjectStage3]);
+ assert.deepEqual(M.removeRequestedDemoTasks([{...old[2],name:'  ГУ "Учебный центр бухгалтерского учета"  '}]),[]);
+});
+test('ручное задание создаётся без данных прежних объектов, сохраняет RU/KZ и текущего руководителя',()=>{
+ const values={name:' Новый объект ',nameKz:' Жаңа объект ',bin:'000000000123',event:' РУЧ-2026-1 ',level:3,purpose:' Введённая цель ',purposeKz:' Енгізілген мақсат '};
+ const i=M.createPacket([],values,T,M.HEADS[1]);
+ assert.equal(i.head,M.HEADS[1]);assert.equal(i.assigned,'');assert.equal(i.origin,'manual-demo');
+ assert.equal(i.name,'Новый объект');assert.equal(i.nameKz,'Жаңа объект');
+ assert.equal(i.purpose,'Введённая цель');assert.equal(i.purposeKz,'Енгізілген мақсат');assert.equal(i.purposeDemo,false);
+ assert.deepEqual(i.auditGroup,[]);assert.deepEqual(i.directions,[]);assert.deepEqual(i.vga.revisions,[]);
+ assert.equal(i.history[0].author,M.HEADS[1]);assert.match(i.history[0].action,/вручную/);
+ assert.ok(!i.history.some(e=>/поступил из ВГА/.test(e.action)));
+ assert.deepEqual(i.documents.map(d=>d.id),['conclusion','instruction']);
+ const assigned=M.action(i,'assign',M.HEADS[1],{name:STAFF[0]},T),draft=M.action(assigned,'create',STAFF[0],{},T);
+ assert.equal(M.latest(draft).values.context.objectRu,i.name);assert.equal(M.latest(draft).values.context.objectKz,i.nameKz);
+ assert.equal(M.latest(draft).values.context.purposeRu,i.purpose);assert.equal(M.latest(draft).values.context.purposeKz,i.purposeKz);
+});
+test('создание доступно руководителю, дубли этапа не создаются, второй этап того же объекта допустим',()=>{
+ const i=packet(),values={name:i.name,bin:i.bin,event:' '+i.event+' ',level:2};
+ assert.throws(()=>M.createPacket([],values,T,STAFF[0]),/только руководителю/);
+ assert.throws(()=>M.createPacket([i],values,T,M.HEAD),/уже существует/);
+ const next=M.createPacket([i],{...values,level:3},T,M.HEAD);
+ assert.notEqual(next.id,i.id);assert.equal(M.groupCases([i,next],M.HEAD).length,1);
+ assert.deepEqual(Object.keys(M.groupCases([i,next],M.HEAD)[0].stages),['2','3']);
+});
 function draft(level=2){
  let i=M.action(packet(level),'assign',M.HEAD,{name:STAFF[0]},T);
  i=M.action(i,'create',STAFF[0],{},T);
