@@ -24,6 +24,15 @@ export const hasRemarks = item => latest(item)?.status === 'Активный' &&
 export const editable = (item, actor) => Boolean(latest(item) && DRAFTS.includes(latest(item).status) && item.assigned === actor && latest(item).owner === actor && !item.vga.declined);
 export const outsideGroup = (item, actor) => ![item.auditor, ...(item.auditGroup || [])].some(person => (typeof person === 'string' ? person : person.name) === actor);
 export const sourceChanged = item => Boolean(latest(item) && JSON.stringify(latest(item).sources.map(d=>[d.id,d.version,d.content||''])) !== JSON.stringify(item.documents.map(d=>[d.id,d.version,d.content||''])));
+const SOURCE_CORRECTION_EVENT='Получены исправления аудитора · демо';
+export function receivedCorrections(item){
+ const v=latest(item);
+ if(v?.status!=='Активный'||!sourceChanged(item))return null;
+ const history=v.history||[],approvedIndex=history.findIndex(e=>e.action==='Заключение утверждено · демо'),approvedAt=Date.parse(v.headMark?.at||v.createdAt);
+ // История редакции хранится от новых событий к старым. Учитываем получение после её утверждения,
+ // в том числе сохранённое прежней версией макета, без изменения заключения или повторного нажатия.
+ return history.find((e,index)=>e.action===SOURCE_CORRECTION_EVENT&&(approvedIndex<0||index<approvedIndex)&&(Number.isNaN(approvedAt)||Date.parse(e.time)>=approvedAt))||null;
+}
 const blankValues = item => ({
  quality:{basis:'',basisKz:'',date:item.received || new Date().toISOString().slice(0,10),level:String(item.level),receivedAt:item.received||''},
  context:{object:item.name,objectKz:item.nameKz||'',legalBasis:item.legalBasis||'',purpose:item.purpose||'',type:item.auditType||'Аудит соответствия',period:item.auditPeriod||'',duration:item.auditDuration||'',group:(item.auditGroup||[item.auditor]).map(x=>typeof x==='string'?x:x.name).filter(Boolean).join('; '),responsible:item.auditor||'',objects:item.name},
@@ -227,7 +236,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
  }else if(kind==='source-correction'){
   assert(actor===headOf(item)||actor===item.assigned,'Дело доступно руководителю и назначенному юристу.');assert(v?.status==='Активный','Демонстрация исправлений доступна после утверждения заключения.');assert(data.reason?.trim(),'Опишите исправления аудитора.');
   item.documents.forEach(doc=>{doc.history.push(clone({...doc,history:[]}));doc.version++;doc.date=now.slice(0,10);doc.content=(doc.content||'Демонстрационный фрагмент документа.')+'\nИсправления аудитора: '+data.reason;});
-  event(item,'Получены исправления аудитора · демо',data.reason,item.auditor||'Аудитор',now);
+  event(item,SOURCE_CORRECTION_EVENT,data.reason,item.auditor||'Аудитор',now);
  }else if(kind==='attach'){
   assert(editable(item,actor),'Вложения доступны для чтения.');assert(data.file?.size<=1048576,'Размер файла — не более 1 МБ.');v.attachments.push(clone(data.file));event(item,'Добавлено вложение',data.file.name,actor,now);
  }else if(kind==='remove-attachment'){
@@ -265,7 +274,10 @@ export function step(item,level,actor){
  if(!v)return {...s,state:'В работе ЮЭ',tone:'working',step:'Создать заключение',detail:'Комплект передан назначенному юристу',responsible:item.assigned,mine:actor===item.assigned};
  if(v.status==='На утверждении')return {...s,state:'На утверждении',tone:'working',step:'Рассмотрение заключения',detail:'Заключение направлено руководителю юридической экспертизы',responsible:headOf(item),mine:actor===headOf(item)};
  if(v.status==='Активный'){
-  if(hasRemarks(item))return {...s,state:'С замечаниями',step:'Аудитор устраняет замечания',detail:'Исправления без повторной юридической экспертизы',responsible:item.auditor};
+  if(hasRemarks(item)){
+   if(receivedCorrections(item))return {...s,state:'Завершено',tone:'done',step:'Исправления аудитора получены',detail:'Исправленные документы получены. Повторная юридическая экспертиза не требуется.',responsible:'—'};
+   return {...s,state:'С замечаниями',step:'Аудитор устраняет замечания',detail:'Исправления без повторной юридической экспертизы',responsible:item.auditor};
+  }
   if(sourceChanged(item))return {...s,state:'Комплект изменился',tone:'working',step:'Провести повторную экспертизу',detail:'Появились новые редакции документов',responsible:item.assigned,mine:actor===item.assigned};
   return {...s,state:'Завершено',tone:'done',step:'Юридическая экспертиза завершена',detail:'',responsible:'—'};
  }

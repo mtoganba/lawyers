@@ -246,13 +246,45 @@ test('замена руководителя отменяет прежний ма
  assert.equal(M.latest(i).head,M.HEADS[1]);
 });
 test('замечания исправляет аудитор без новой редакции и без повторной экспертизы',()=>{
- let i=M.action(routed(3,true),'approve',M.HEAD,{},T);
- const before=structuredClone(M.latest(i));i=M.action(i,'source-correction',STAFF[0],{reason:'Исправлен текст'},T);
- assert.equal(M.latest(i).number,before.number);assert.equal(i.documents[0].version,2);
- assert.deepEqual(M.latest(i).sources,before.sources);
- assert.equal(M.hasRemarks(i),true);
- assert.throws(()=>M.action(i,'renew',STAFF[0],{},T),/повторная/);
- assert.throws(()=>M.action(i,'revise',STAFF[0],{},T),/новая редакция/);
+ for(const level of [2,3]){
+  let i=M.action(routed(level,true),'approve',M.HEAD,{},T);
+  assert.equal(M.step(i,level,M.HEAD).tone,'waiting');assert.equal(M.receivedCorrections(i),null);
+  const before=structuredClone(M.latest(i));i=M.action(i,'source-correction',STAFF[0],{reason:'Исправлен текст'},T);
+  assert.equal(M.latest(i).number,before.number);assert.equal(i.documents[0].version,2);
+  assert.deepEqual(M.latest(i).sources,before.sources);assert.deepEqual(M.latest(i).values,before.values);
+  assert.deepEqual(M.latest(i).expertMark,before.expertMark);assert.deepEqual(M.latest(i).headMark,before.headMark);
+  assert.equal(M.hasRemarks(i),true);assert.equal(M.receivedCorrections(i).detail,'Исправлен текст');
+  for(const actor of [M.HEAD,STAFF[0]]){
+   const step=M.step(i,level,actor);assert.equal(step.state,'Завершено');assert.equal(step.tone,'done');
+   assert.equal(step.step,'Исправления аудитора получены');assert.equal(M.inTab(step,'auditor'),false);
+  }
+  assert.throws(()=>M.action(i,'renew',STAFF[0],{},T),/повторная/);
+  assert.throws(()=>M.action(i,'revise',STAFF[0],{},T),/новая редакция/);
+ }
+});
+test('ранее полученные исправления распознаются после сохранения и переноса без изменения заключения',()=>{
+ const original=M.action(M.action(routed(3,true),'approve',M.HEAD,{},T),'source-correction',M.HEAD,{reason:'Ранее полученный комплект'},T);
+ const saved=JSON.parse(JSON.stringify(original)),before=M.clone(saved),restored=M.migrateRecords([saved])[0];
+ assert.deepEqual(saved,before);assert.deepEqual(restored,before);
+ assert.equal(M.receivedCorrections(restored).detail,'Ранее полученный комплект');
+ assert.equal(M.queue([restored],M.HEAD)[0].tone,'done');
+ assert.equal(M.queue([restored],STAFF[0])[0].tone,'done');
+});
+test('изменение исходных документов и получение до утверждения не завершают ожидание исправлений',()=>{
+ const i=M.action(routed(3,true),'approve',M.HEAD,{},T);i.documents[0].version++;
+ assert.equal(M.sourceChanged(i),true);assert.equal(M.receivedCorrections(i),null);
+ M.latest(i).history.push({action:'Получены исправления аудитора · демо',time:T,detail:'Старое получение',author:'Аудитор'});
+ assert.equal(M.receivedCorrections(i),null);assert.equal(M.step(i,3,M.HEAD).tone,'waiting');
+});
+test('получение исправлений завершает только свой этап и переводит реестр к следующему заданию',()=>{
+ let main=M.action(routed(2,true),'approve',M.HEAD,{},T),final=M.action(routed(3,true),'approve',M.HEAD,{},T);
+ final.bin=main.bin;final.event=main.event;
+ main=M.action(main,'source-correction',M.HEAD,{reason:'Исправлен основной этап'},T);
+ const pending=M.queue([main,final],M.HEAD)[0];assert.equal(pending.level,3);assert.equal(pending.tone,'waiting');
+ final=M.action(final,'source-correction',STAFF[0],{reason:'Исправлен заключительный этап'},T);
+ const done=M.queue([main,final],M.HEAD)[0];assert.equal(done.tone,'done');assert.equal(M.inTab(done,'auditor'),false);
+ const nextPacket=M.queue([main],M.HEAD)[0];assert.equal(nextPacket.level,3);assert.equal(nextPacket.tone,'waiting');
+ assert.equal(nextPacket.step,'Аудитор готовит материалы');
 });
 test('результат «Не соответствуют» после утверждения следует правилу замечаний ВГА',()=>{
  let i=draft(),values=structuredClone(M.latest(i).values);values.conclusion.decision='Не соответствуют';
@@ -261,6 +293,7 @@ test('результат «Не соответствуют» после утве
 });
 test('повторная экспертиза актуального изменённого комплекта очищает оценки, сохраняя архив',()=>{
  let i=M.action(routed(),'approve',M.HEAD,{},T);i=M.action(i,'source-correction',M.HEAD,{reason:'Новая редакция документа'},T);
+ assert.equal(M.step(i,2,STAFF[0]).tone,'working');assert.equal(M.step(i,2,STAFF[0]).step,'Провести повторную экспертизу');
  i=M.action(i,'renew',STAFF[0],{},T);
  assert.equal(M.latest(i).number,2);assert.equal(M.latest(i).sources[0].version,2);
  assert.equal(M.latest(i).values.conclusion.decision,'');assert.equal(i.vga.revisions[0].values.conclusion.textRu,'Тестовый вывод RU');

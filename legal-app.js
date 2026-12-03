@@ -1,4 +1,4 @@
-import * as M from './legal-model.js?v=audit-metadata-1';
+import * as M from './legal-model.js?v=corrections-status-1';
 import { violationSource, violationAmounts, remediationTone } from './legal-violations.js?v=source-violations-1';
 import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=registry-form-1';
 import { conclusionPdf } from './legal-pdf.js?v=registry-form-1';
@@ -202,13 +202,15 @@ function formPanel(i,v){
 }
 function historyHtml(events){return h('ol',{class:'history-timeline'},events.map(e=>h('li',{class:/возвращ|отклон/i.test(e.action)?'returned':'sent'},h('div',{class:'history-timeline-head'},h('strong',{},esc(e.action)),h('time',{},fullDate(e.time))),h('span',{class:'history-timeline-actor'},esc(e.author)),e.detail?h('p',{class:'history-timeline-comment'},esc(e.detail)):'')));}
 function remarksPanel(i,v){
+ const received=M.receivedCorrections(i),receipt=received?h('p',{class:'workflow-note neutral',role:'status'},'Исправления аудитора получены · '+fullDate(received.time)):'';
  const documents=h('div',{class:'remarks-check-docs'},h('span',{},'Документы этапа'),h('ul',{},i.documents.map(d=>{
   const old=v.sources.find(x=>x.id===d.id);
   return h('li',{class:old?.version!==d.version?'is-changed':''},h('span',{class:'remarks-check-doc'},esc(d.title),h('small',{},old?.version===d.version?' · версия '+d.version+', без изменений':' · доработан: версия '+old?.version+' → '+d.version)));
  })));
  const text=v.values.conclusion,rows=v.values.remarks.length?v.values.remarks:text.textRu||text.textKz?[{document:'Выводы и рекомендации по реестру',remarkRu:text.textRu,remarkKz:text.textKz}]:[];
  const remarks=h('ol',{class:'remarks-check-list'},rows.map((r,index)=>h('li',{},h('span',{class:'remarks-check-index'},index+1),h('div',{class:'remarks-check-body'},h('p',{},esc(r.document+': '+(r.remarkRu||r.remarkKz)))))));
- return panel('approved-remarks','Замечания юридической экспертизы',h('p',{class:'remarks-check-lead'},'Заключение утверждено с замечаниями. Повторная юридическая экспертиза не проводится: аудитор устраняет замечания в документах этапа новыми редакциями и продолжает процесс — ответственность за устранение на аудиторе.')+documents+remarks);
+ const lead=received?'Ожидание исправлений по этому этапу завершено. Утверждённое заключение и его замечания сохранены; повторная юридическая экспертиза не проводится.':'Заключение утверждено с замечаниями. Повторная юридическая экспертиза не проводится: аудитор устраняет замечания в документах этапа новыми редакциями и продолжает процесс — ответственность за устранение на аудиторе.';
+ return panel('approved-remarks','Замечания юридической экспертизы',receipt+h('p',{class:'remarks-check-lead'},lead)+documents+remarks);
 }
 function sourceTable(i,v){
  return h('section',{class:'qc-controlled'},h('header',{class:'qc-controlled-head'},h('div',{},h('h3',{},'Документы на контроле'),h('p',{},(i.level===2?'Основной':'Заключительный')+' этап: документы, которые входят в комплект юридической экспертизы этапа.')),h('span',{class:'qc-controlled-count'},'Документов: ',h('strong',{},v.sources.length))),table(['Документ','Версия на экспертизе','Текущая версия','Статус',''],v.sources.map(d=>{const latest=i.documents.find(x=>x.id===d.id);return [h('strong',{},esc(d.title))+h('small',{},esc(d.number)),'v'+d.version+(latest.version!==d.version?h('span',{class:'qc-changed'},'есть новая версия'):''),'v'+latest.version,badge('Активный'),link(sourceUrl(i,d,d.version),'Открыть версию на экспертизе',{class:'button neutral'})];}),'qc-controlled-table'));
