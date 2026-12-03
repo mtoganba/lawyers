@@ -1,4 +1,4 @@
-import * as M from './legal-model.js?v=assessments-1';
+import * as M from './legal-model.js?v=registry-conclusions-1';
 import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=registry-form-1';
 import { conclusionPdf } from './legal-pdf.js?v=registry-form-1';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -173,7 +173,8 @@ function remarksPanel(i,v){
   const old=v.sources.find(x=>x.id===d.id);
   return h('li',{class:old?.version!==d.version?'is-changed':''},h('span',{class:'remarks-check-doc'},esc(d.title),h('small',{},old?.version===d.version?' · версия '+d.version+', без изменений':' · доработан: версия '+old?.version+' → '+d.version)));
  })));
- const remarks=h('ol',{class:'remarks-check-list'},v.values.remarks.map((r,index)=>h('li',{},h('span',{class:'remarks-check-index'},index+1),h('div',{class:'remarks-check-body'},h('p',{},esc(r.document+': '+(r.remarkRu||r.remarkKz)))))));
+ const text=v.values.conclusion,rows=v.values.remarks.length?v.values.remarks:text.textRu||text.textKz?[{document:'Выводы и рекомендации по реестру',remarkRu:text.textRu,remarkKz:text.textKz}]:[];
+ const remarks=h('ol',{class:'remarks-check-list'},rows.map((r,index)=>h('li',{},h('span',{class:'remarks-check-index'},index+1),h('div',{class:'remarks-check-body'},h('p',{},esc(r.document+': '+(r.remarkRu||r.remarkKz)))))));
  return panel('approved-remarks','Замечания юридической экспертизы',h('p',{class:'remarks-check-lead'},'Заключение утверждено с замечаниями. Повторная юридическая экспертиза не проводится: аудитор устраняет замечания в документах этапа новыми редакциями и продолжает процесс — ответственность за устранение на аудиторе.')+documents+remarks);
 }
 function sourceTable(i,v){

@@ -72,10 +72,11 @@ test('доступны этапы 2 и 3 с новой оценкой по ре�
  assert.throws(()=>packet(1),/только/);
  for(const level of [2,3]){
   const schema=M.QUALITY_FORMS[level];
-  for(const key of ['requirements','coverage','coverageSummary','violationsView'])assert.ok(!schema.sections.some(s=>s.key===key));
+  for(const key of ['requirements','coverage','coverageSummary','violationsView','requirementRemarks','remarks'])assert.ok(!schema.sections.some(s=>s.key===key));
   assert.ok(!schema.sections[0].fields.some(f=>f.key==='basis'));
   assert.deepEqual(schema.sections.find(s=>s.key==='context').fields.map(f=>f.key),['object','purpose']);
   assert.equal(schema.sections.find(s=>s.key==='registryAssessments').collection,true);
+  assert.equal(schema.sections.find(s=>s.key==='conclusion').title,'Выводы и рекомендации по реестру');
  }
  assert.deepEqual(packet(3).documents.map(d=>d.id),['conclusion','instruction']);
 });
@@ -256,13 +257,24 @@ test('ролевой фильтр применяется к этапам до о
  assert.equal(M.queue(records,STAFF[1])[0].level,3);
  assert.deepEqual(M.visible(records,M.HEAD),records);assert.deepEqual(M.visible(records,''),[]);
 });
-test('решение по выводам управляет замечаниями, обязательные строки проверяются',()=>{
+test('выводы по реестру допускают замечания без удалённого блока, прежние записи сохраняются',()=>{
  let i=draft(),values=structuredClone(M.latest(i).values);
- values.conclusion.decision='С замечаниями';i=M.action(i,'save',STAFF[0],{values},T);
+ values.conclusion={decision:'С замечаниями',textRu:' ',textKz:''};i=M.action(i,'save',STAFF[0],{values},T);
  assert.equal(M.latest(i).values.requirementRemarks.present,true);
- assert.ok(M.errorsFor(i).some(e=>e.path==='registryAssessments'));
- values=M.latest(i).values;values.remarks=[{id:'r',document:'Отчёт',version:'1',remarkKz:'Тек казахский'}];
- assert.ok(M.errorsFor(i,values).some(e=>e.path.endsWith('.remark')));
+ assert.ok(M.errorsFor(i).some(e=>e.path==='conclusion.text'));
+ for(const language of ['Ru','Kz']){
+  values=M.clone(M.latest(i).values);values.conclusion.textRu='';values.conclusion.textKz='';values.conclusion['text'+language]='Выводы '+language;
+  i=M.action(i,'save',STAFF[0],{values},T);
+  assert.deepEqual(M.errorsFor(i),[]);
+  assert.equal(M.action(i,'sign',STAFF[0],{},T).vga.revisions.at(-1).status,'Подписан');
+ }
+ values=M.clone(M.latest(i).values);values.remarks=[{id:'r',document:'Отчёт',version:'1',remarkKz:'Тек казахский'}];
+ i=M.action(i,'save',STAFF[0],{values},T);
+ assert.deepEqual(M.latest(i).values.remarks,values.remarks);
+ assert.deepEqual(M.errorsFor(i),[]);
+ M.latest(i).formVersion=1;
+ assert.ok(M.errorsFor(i).some(e=>e.path.endsWith('.remark')));
+ M.latest(i).formVersion=2;
  values.conclusion.decision='Без замечаний';i=M.action(i,'save',STAFF[0],{values},T);
  assert.deepEqual(M.latest(i).values.remarks,[]);
 });

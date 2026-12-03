@@ -1,5 +1,5 @@
 import { STAFF, expertiseDocuments } from './core.js?v=no-final-summary-1';
-import { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=assessments-1';
+import { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=registry-conclusions-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD, 'Касымова Дана Ерлановна'];
@@ -139,7 +139,10 @@ export function errorsFor(item,values=latest(item)?.values) {
   }
  }
  if(!DECISIONS[values.conclusion.decision]) errors.push({path:'conclusion.decision',message:'Выберите решение по выводам.'});
- if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length)errors.push({path:'registryAssessments',message:'Добавьте оценку по реестру или замечание к документам.'});
+ if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length){
+  const current=latest(item)?.formVersion===2,hasConclusion=[values.conclusion.textRu,values.conclusion.textKz].some(text=>String(text||'').trim());
+  if(!current||!hasConclusion)errors.push(current?{path:'conclusion.text',message:'Заполните выводы и рекомендации по реестру или добавьте оценку по реестру.'}:{path:'registryAssessments',message:'Добавьте оценку по реестру или замечание к документам.'});
+ }
  for(const [index,row]of (values.registryAssessments||[]).entries())for(const e of registryRowErrors(row))if(!errors.some(x=>x.path==='registryAssessments.'+index+'.'+e.key))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:e.message});
  if(values.conclusion.decision==='Без замечаний'&&(values.registryAssessments||[]).some(hasNegativeAssessment))errors.push({path:'conclusion.decision',message:'В оценке по реестру есть несоответствия. Уточните решение по выводам.'});
  if(latest(item)?.formVersion===1)for(let i=0;i<values.coverage.length;i++)for(const k of ['reimbursement','restoration','procedural']){
