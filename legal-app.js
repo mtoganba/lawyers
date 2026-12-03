@@ -94,18 +94,19 @@ function objectPage(o){
 }
 function pathValue(values,path){return path.split('.').reduce((a,k)=>a?.[k],values);}
 function setValue(values,path,value){const keys=path.split('.');let target=values;for(const k of keys.slice(0,-1))target=target[k]??=(/^\d+$/.test(k)?[]:{});target[keys.at(-1)]=value;}
-function fieldNode(f,values,base,editing){
+function fieldNode(f,values,base,editing,standalone=false){
  if(f.hidden||f.showWhen&&!values[f.showWhen])return '';const path=base+'.'+f.key,locked=!editing||f.readOnly,error=state.errors.find(e=>e.path===path)?.message;
+ const column=standalone?'':f.half?' half':' full';
  const label=esc(f.label)+(f.required?h('b',{class:'required'},' *'):'');
  if(f.type==='bilingual'){
   if(locked){
    const ru=values[f.key+'Ru']||'',kz=values[f.key+'Kz']||'';
-   return h('div',{class:'bilingual-view full'},h('h4',{},label),ru||kz?h('div',{class:'langs-view'},h('p',{},h('i',{},'РУС'),esc(ru||'—')),h('p',{},h('i',{},'ҚАЗ'),esc(kz||'—'))):h('p',{class:'langs-empty'},'Не заполнено'));
+   return h('div',{class:'bilingual-view'+(standalone?'':' full')},h('h4',{},label),ru||kz?h('div',{class:'langs-view'},h('p',{},h('i',{},'РУС'),esc(ru||'—')),h('p',{},h('i',{},'ҚАЗ'),esc(kz||'—'))):h('p',{class:'langs-empty'},'Не заполнено'));
   }
-  return h('div',{class:'bilingual full'},h('h4',{},label),['Kz','Ru'].map((suffix,index)=>h('label',{class:'field'},h('span',{class:'field-label'},index?'На русском':'Қазақша'),h('textarea',{'data-field':path+suffix,lang:index?'ru':'kk','aria-label':f.label+' — '+(index?'На русском':'Қазақша'),placeholder:index?'Добавить описание':'Сипаттама қосу'},esc(values[f.key+suffix]||'')))) ,error?h('p',{class:'error'},esc(error)):'');
+  return h('div',{class:'bilingual'+(standalone?'':' full')},h('h4',{},label),['Kz','Ru'].map((suffix,index)=>h('label',{class:'field'},h('span',{class:'field-label'},index?'На русском':'Қазақша'),h('textarea',{'data-field':path+suffix,lang:index?'ru':'kk','aria-label':f.label+' — '+(index?'На русском':'Қазақша'),placeholder:index?'Добавить описание':'Сипаттама қосу'},esc(values[f.key+suffix]||'')))) ,error?h('p',{class:'error'},esc(error)):'');
  }
  const value=values[f.key];
- if(locked)return h('div',{class:'info '+(f.half?'half':'full')},h('span',{},label),h('strong',{class:'read-value'},esc(f.type==='date'?fmt(value):f.type==='boolean'?(value?'Да':'Нет'):f.choices?.find(c=>c.value===value)?.ru||value||'—')));
+ if(locked)return h('div',{class:'info'+column},h('span',{},label),h('strong',{class:'read-value'},esc(f.type==='date'?fmt(value):f.type==='boolean'?(value?'Да':'Нет'):f.choices?.find(c=>c.value===value)?.ru||value||'—')));
  let control;
  if(f.type==='select')control=h('select',{'data-field':path,'aria-label':f.label},h('option',{value:''},esc(f.placeholder||'Выберите')),f.options.map(option=>h('option',{value:option,selected:String(value)===option},esc(f.choices?.find(c=>c.value===option)?.ru||option))));
  else if(f.type==='long')control=h('textarea',{'data-field':path,'aria-label':f.label,placeholder:'Добавить описание'},esc(value||''));
@@ -113,9 +114,18 @@ function fieldNode(f,values,base,editing){
   const decision=state.draft?.conclusion?.decision,forced=base==='requirementRemarks'&&['Без замечаний','С замечаниями'].includes(decision);
   return h('label',{class:'check-option full'},'<input type="checkbox" data-field="'+esc(path)+'" '+(value?'checked ':'')+(forced?'disabled ':'')+' aria-label="'+esc(f.label)+'">',h('span',{},label),forced?h('small',{},'Определяется решением по выводам'):'');
  }else control='<input type="'+(f.type==='date'?'date':f.type==='number'?'number':'text')+'" data-field="'+esc(path)+'" aria-label="'+esc(f.label)+'" value="'+esc(value??'')+'" '+(f.type==='number'?'min="0" step="any"':'')+'>';
- return h('label',{class:'field '+(f.half?'half':'full')},h('span',{class:'field-label'},label),control,f.key==='category'&&value?h('small',{class:'selected-category-label'},esc(f.choices.find(c=>c.value===value)?.ru||'')):'',f.hint?h('small',{class:'muted'},esc(f.hint)):'',error?h('span',{class:'field-error'},esc(error)):'');
+ return h('label',{class:'field'+column},h('span',{class:'field-label'},label),control,f.key==='category'&&value?h('small',{class:'selected-category-label'},esc(f.choices.find(c=>c.value===value)?.ru||'')):'',f.hint?h('small',{class:'muted'},esc(f.hint)):'',error?h('span',{class:'field-error'},esc(error)):'');
 }
 function fields(section,values,base,editing){return h('div',{class:'form-grid legal-fields'},section.fields.map(f=>fieldNode(f,values,base,editing)));}
+function vgaFields(section,values,base,editing){
+ const visible=section.fields.filter(f=>!f.hidden),nodes=[];
+ for(let index=0;index<visible.length;index++){
+  const field=visible[index],next=visible[index+1],node=fieldNode(field,values,base,editing,true);
+  if(field.half&&next?.half){nodes.push(h('div',{class:'form-grid two field-pair'},node,fieldNode(next,values,base,editing,true)));index++;}
+  else nodes.push(node);
+ }
+ return nodes.join('');
+}
 function progressFor(section,values){
  const fields=section.fields.filter(f=>f.required&&!f.hidden&&!f.readOnly);
  const rows=section.collection?(values||[]):[values||{}];
@@ -123,8 +133,11 @@ function progressFor(section,values){
 }
 function panel(key,title,body,actions='',progress=null){
  const i=item(),v=viewVersion(i),id=(i?.id||'')+'|'+(v?.number||0),closed=collapsed.get(id)?.has(key);
+ const vga=['approved-remarks','quality','experts','conclusion'].includes(key),editing=state.editing&&canEdit(i),view=vga&&key!=='approved-remarks'&&!editing;
+ if(vga&&!editing)progress=null;
  const counter=progress?.total?h('span',{class:'section-progress '+(progress.filled===progress.total?'is-done':'')},'Заполнено '+progress.filled+'/'+progress.total+' обязательных полей'):'';
- return h('section',{id:'form-'+key,class:'panel document-panel is-collapsible'+(closed?' is-collapsed':'')},h('div',{class:'panel-heading'},h('h3',{},btn('collapse',h('span',{},esc(title)),{class:'panel-toggle','data-panel':key,'aria-expanded':!closed,title:closed?'Развернуть раздел':'Свернуть раздел'})),counter||actions?h('div',{class:'panel-heading-actions'},counter,actions):''),h('div',{class:'document-inner panel-body'},body));
+ const check=vga&&progress?.total&&progress.filled>=progress.total?h('span',{class:'section-check',role:'img','aria-label':'Обязательные поля заполнены'},'✓'):'';
+ return h('section',{id:'form-'+key,class:'panel document-panel is-collapsible'+(vga?' vga-quality-panel':'')+(view?' is-view':'')+(key==='approved-remarks'?' remarks-check':'')+(closed?' is-collapsed':'')},h('div',{class:'panel-heading'},h('h3',{},btn('collapse',h('span',{},esc(title))+check,{class:'panel-toggle','data-panel':key,'aria-expanded':!closed,title:closed?'Развернуть раздел':'Свернуть раздел'})),counter||actions?h('div',{class:'panel-heading-actions'},counter,actions):''),h('div',{class:'document-inner panel-body'},body));
 }
 function collection(section,rows,editing){
  if(!rows.length)return h('p',{class:'muted'},'Записей пока нет');
@@ -141,10 +154,10 @@ function formPanel(i,v){
  const values=state.editing?state.draft:v.values,schema=M.schemaFor(i.level,v),editing=state.editing&&canEdit(i);
  const html=schema.sections.filter(s=>!s.embedded&&(s.view||s.fields.some(f=>!f.hidden))).map(s=>{
   let body='',actions='';
-  if(s.view==='qualityExpert')body=h('div',{class:'object-details section-view'},h('div',{},h('span',{},'ФИО'),h('strong',{},esc(v.owner||i.assigned))),h('div',{},h('span',{},'Должность'),h('strong',{},'Юрист')),h('div',{},h('span',{},'Организация'),h('strong',{},'Правовое подразделение · демонстрация')));
+  if(s.view==='qualityExpert')body=h('div',{class:'object-details section-view person-card'},h('strong',{},esc(v.owner||i.assigned)),h('span',{},'Юрист'),h('span',{},'Правовое подразделение · демонстрация'));
   else if(s.view==='violations')body=(i.violations||[]).length?table(['Пункт отчёта','Вопрос программы','Норма НПА','Сумма, тенге',''],i.violations.map((r,index)=>[esc(r.paragraph),esc(r.question||r.questionId),esc(r.npaRu||'—'),esc(r.reimbursement||0),btn('violation','Подробнее',{'data-index':index})])):h('p',{class:'muted'},'В переданном комплекте сведения о нарушениях отсутствуют.');
   else if(s.collection){body=collection(s,values[s.key]||[],editing);if(editing)actions=btn('add-row',iconPlus+esc(s.addLabel||'Добавить'),{'data-section':s.key});}
-  else body=fields(s,values[s.key]||{},s.key,editing);
+  else body=['quality','conclusion'].includes(s.key)?vgaFields(s,values[s.key]||{},s.key,editing):fields(s,values[s.key]||{},s.key,editing);
   if(s.key==='requirementRemarks'&&(values.requirementRemarks.present||values.remarks.length)){
    const remarks=schema.sections.find(x=>x.key==='remarks');
    body+=h('div',{class:'embedded-collection'},h('div',{class:'embedded-collection-head'},h('h4',{},'Замечания к документам (при наличии)'),editing?btn('add-row',iconPlus+'Добавить',{'data-section':'remarks'}):''),collection(remarks,values.remarks,editing));
@@ -156,11 +169,11 @@ function formPanel(i,v){
 }
 function historyHtml(events){return h('ol',{class:'history-timeline'},events.map(e=>h('li',{class:/возвращ|отклон/i.test(e.action)?'returned':'sent'},h('div',{class:'history-timeline-head'},h('strong',{},esc(e.action)),h('time',{},fullDate(e.time))),h('span',{class:'history-timeline-actor'},esc(e.author)),e.detail?h('p',{class:'history-timeline-comment'},esc(e.detail)):'')));}
 function remarksPanel(i,v){
- const documents=h('ul',{class:'remarks-check-docs'},i.documents.map(d=>{
+ const documents=h('div',{class:'remarks-check-docs'},h('span',{},'Документы этапа'),h('ul',{},i.documents.map(d=>{
   const old=v.sources.find(x=>x.id===d.id);
-  return h('li',{},esc(d.title),h('small',{},old?.version===d.version?' · версия '+d.version+', без изменений':' · доработан: версия '+old?.version+' → '+d.version));
- }));
- const remarks=h('ol',{class:'remarks-check-list'},v.values.remarks.map(r=>h('li',{},h('p',{},esc(r.document+': '+(r.remarkRu||r.remarkKz))))));
+  return h('li',{class:old?.version!==d.version?'is-changed':''},h('span',{class:'remarks-check-doc'},esc(d.title),h('small',{},old?.version===d.version?' · версия '+d.version+', без изменений':' · доработан: версия '+old?.version+' → '+d.version)));
+ })));
+ const remarks=h('ol',{class:'remarks-check-list'},v.values.remarks.map((r,index)=>h('li',{},h('span',{class:'remarks-check-index'},index+1),h('div',{class:'remarks-check-body'},h('p',{},esc(r.document+': '+(r.remarkRu||r.remarkKz)))))));
  return panel('approved-remarks','Замечания юридической экспертизы',h('p',{class:'remarks-check-lead'},'Заключение утверждено с замечаниями. Повторная юридическая экспертиза не проводится: аудитор устраняет замечания в документах этапа новыми редакциями и продолжает процесс — ответственность за устранение на аудиторе.')+documents+remarks);
 }
 function sourceTable(i,v){
