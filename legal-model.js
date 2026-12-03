@@ -1,5 +1,5 @@
 import { STAFF, expertiseDocuments } from './core.js?v=no-final-summary-1';
-import { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=registry-form-1';
+import { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=assessments-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD, 'Касымова Дана Ерлановна'];
@@ -38,6 +38,23 @@ export function auditPurpose(item){
  }
  item.purposeKz ||= saved?.purposeKz||'';
  return item;
+}
+export function auditDateSummary(item,version=latest(item)){
+ const context=version?.values.context||{},dates=item.caseDates||{};
+ const dateText=value=>{
+  if(!value)return '';
+  const text=String(value),date=new Date(text.length===10?text+'T12:00:00+05:00':text);
+  return Number.isNaN(date.getTime())?text:new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Oral',dateStyle:'short'}).format(date);
+ };
+ const range=(from,to)=>from||to?(dateText(from)||'Не указано')+' — '+(dateText(to)||'Не указано'):'';
+ const period=range(dates.periodFrom,dates.periodTo)||String(item.auditPeriod||context.period||'').trim();
+ const term=range(dates.start,dates.end)||String(item.auditDuration||context.duration||'').trim();
+ const anchor=String(item.received||version?.createdAt||'').slice(0,10),hasAnchor=/^\d{4}-\d{2}-\d{2}$/.test(anchor)&&!Number.isNaN(new Date(anchor).getTime()),year=Number(anchor.slice(0,4));
+ return {
+  period:period||(hasAnchor?range((year-1)+'-01-01',(year-1)+'-12-31'):'Не передан'),
+  term:term||(hasAnchor?range(anchor.slice(0,7)+'-01',anchor):'Не переданы'),
+  periodDemo:!period&&hasAnchor,termDemo:!term&&hasAnchor
+ };
 }
 function registryValues(item,values){
  const next=clone(values),context=next.context||{};
@@ -122,7 +139,7 @@ export function errorsFor(item,values=latest(item)?.values) {
   }
  }
  if(!DECISIONS[values.conclusion.decision]) errors.push({path:'conclusion.decision',message:'Выберите решение по выводам.'});
- if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length)errors.push({path:'registryAssessments',message:'Добавьте нарушение по реестру или замечание к документам.'});
+ if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length)errors.push({path:'registryAssessments',message:'Добавьте оценку по реестру или замечание к документам.'});
  for(const [index,row]of (values.registryAssessments||[]).entries())for(const e of registryRowErrors(row))if(!errors.some(x=>x.path==='registryAssessments.'+index+'.'+e.key))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:e.message});
  if(values.conclusion.decision==='Без замечаний'&&(values.registryAssessments||[]).some(hasNegativeAssessment))errors.push({path:'conclusion.decision',message:'В оценке по реестру есть несоответствия. Уточните решение по выводам.'});
  if(latest(item)?.formVersion===1)for(let i=0;i<values.coverage.length;i++)for(const k of ['reimbursement','restoration','procedural']){

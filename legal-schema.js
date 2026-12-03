@@ -19,7 +19,7 @@ export const REGISTRY_FIELDS = [
  {key:'description',label:'Описание нарушения по реестру (ссылка на проект аудиторского отчета, аудиторский отчет встречной проверки)',type:'bilingual',required:true,eitherLanguage:true},
  select('category','Выберите категорию',CATEGORIES,{placeholder:'Выберите категорию'}),
  select('qualification','Правильность квалификации по разделу реестра (финансовые, процедурные, иные)',QUALIFICATIONS,{half:true}),
- select('kind','Вид',VIOLATION_KINDS,{half:true,showWhen:'qualification'}),
+ select('kind','Вид',VIOLATION_KINDS,{half:true}),
  select('legislation','Правильность применения законодательства и ссылок на конкретные нормы правовых актов при квалификации',correct),
  select('evidence','Наличие и полнота документов, подтверждающих нарушение',EVIDENCE),
  select('administrative','Правильность применения ссылок на статьи КоАП (при наличии признаков состава административного правонарушения с указанием целесообразности направления в уполномоченные органы)',correct,{required:false,placeholder:'Не указано',hint:'Заполняется при наличии признаков состава административного правонарушения'})
@@ -32,7 +32,7 @@ export const QUALITY_FORMS = Object.fromEntries([2,3].map(level=>{
   {key:'object',label:'Наименование объекта государственного аудита',type:'bilingual',readOnly:true},
   {key:'purpose',label:'Цель (предмет) аудита',type:'bilingual',readOnly:true}
  ]};
- const registry={key:'registryAssessments',title:'Правовая оценка выявленных нарушений (по реестру)',collection:true,addLabel:'Добавить нарушение',fields:structuredClone(REGISTRY_FIELDS)};
+ const registry={key:'registryAssessments',title:'Правовая оценка выявленных нарушений (по реестру)',collection:true,addLabel:'Добавить оценку',fields:structuredClone(REGISTRY_FIELDS)};
  const conclusion=get('conclusion');conclusion.fields.find(f=>f.key==='text').label='Выводы и рекомендации по реестру';
  original.sections=[quality,get('experts'),context,registry,conclusion,get('requirementRemarks'),get('remarks')];
  return [level,{...original,version:2}];

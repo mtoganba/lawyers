@@ -1,4 +1,4 @@
-import * as M from './legal-model.js?v=manual-tasks-1';
+import * as M from './legal-model.js?v=assessments-1';
 import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=registry-form-1';
 import { conclusionPdf } from './legal-pdf.js?v=registry-form-1';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -128,7 +128,13 @@ function panel(key,title,body,actions='',progress=null){
 }
 function collection(section,rows,editing){
  if(!rows.length)return h('p',{class:'muted'},'Записей пока нет');
- if(section.key==='registryAssessments')return rows.map((r,index)=>h('article',{class:'record-card registry-violation',id:'record-'+section.key+'-'+index,'aria-label':'Нарушение №'+(index+1)},h('div',{class:'record-top'},h('div',{},h('h4',{},'Нарушение №'+(index+1)),h('p',{class:'violation-category'},esc(section.fields.find(f=>f.key==='category').choices.find(c=>c.value===r.category)?.ru||'Категория не выбрана'))),editing?h('div',{class:'action-row'},btn('edit-row','Изменить',{'data-section':section.key,'data-index':index}),btn('remove-row','Удалить',{'data-section':section.key,'data-index':index})):''),fields(section,r,section.key+'.'+index,false))).join('');
+ if(section.key==='registryAssessments')return rows.map((r,index)=>{
+  const i=item(),v=viewVersion(i),key='assessment-'+(r.id||'index-'+index),closed=collapsed.get(i.id+'|'+v.number)?.has(key)||false,id='record-'+section.key+'-'+index,title='Оценка №'+(index+1);
+  const category=section.fields.find(f=>f.key==='category').choices.find(c=>c.value===r.category)?.ru||'Категория не выбрана';
+  const toggle=btn('collapse-assessment',h('span',{class:'assessment-summary'},h('span',{class:'assessment-title'},esc(title)),h('span',{class:'violation-category'},esc(category))),{class:'assessment-toggle','data-key':key,'data-index':index,'aria-expanded':!closed,'aria-controls':id+'-body',title:closed?'Развернуть оценку':'Свернуть оценку'});
+  const actions=editing?h('div',{class:'action-row'},btn('edit-row','Изменить',{'data-section':section.key,'data-index':index}),btn('remove-row','Удалить',{'data-section':section.key,'data-index':index})):'';
+  return h('article',{class:'record-card registry-violation registry-assessment'+(closed?' is-collapsed':''),id,'aria-label':title},h('div',{class:'record-top'},toggle,actions),h('div',{id:id+'-body',class:'assessment-body',hidden:closed},fields(section,r,section.key+'.'+index,false)));
+ }).join('');
  return rows.map((r,index)=>h('article',{class:'record-card',id:'record-'+section.key+'-'+index},h('div',{class:'record-top'},h('h4',{},String(index+1)+'. '+esc(r.question||r.document||section.title)),editing?h('div',{class:'action-row'},btn('edit-row','Изменить',{'data-section':section.key,'data-index':index}),btn('remove-row','Удалить',{'data-section':section.key,'data-index':index})):''),fields(section,r,section.key+'.'+index,false))).join('');
 }
 function formPanel(i,v){
@@ -197,7 +203,8 @@ function documentParticipants(i,v){
 function summary(i,v){
  const author=v.owner||i.assigned,sameResponsible=!i.assigned||i.assigned===author;
  const registration=v.status==='Активный'?i.id:'Номер не присвоен';
- const meta=h('section',{class:'evga-document-details document-info-side doc-summary','aria-label':'Сведения о документе'},h('h3',{class:'doc-summary-title'},'Сведения о документе'),h('div',{class:'doc-summary-block'},h('strong',{class:'doc-summary-number'},esc(registration)),v.headMark?h('span',{class:'doc-summary-muted'},'Зарегистрирован '+fmt(v.headMark.at)):'',h('span',{class:'doc-summary-muted'},'Создан '+fullDate(v.createdAt))),h('dl',{class:'doc-summary-rows'},summaryRow(sameResponsible?'Автор и ответственный':'Автор',shortPersonName(author),author),!sameResponsible?summaryRow('Ответственный',shortPersonName(i.assigned),i.assigned):''),h('div',{class:'doc-summary-block doc-summary-audit'},h('span',{class:'doc-summary-caption'},'Дело '+esc(i.event)),h('strong',{class:'doc-summary-object'},esc(i.name)),h('span',{class:'doc-summary-muted'},'БИН '+esc(i.bin)),h('dl',{class:'doc-summary-rows doc-summary-dates'},summaryRow('Цель (предмет) аудита',v.values.context?.purposeRu||i.purpose||'—')),h('ul',{class:'doc-summary-tags','aria-label':'Признаки аудита'},h('li',{title:'Признак ДСП'},'ДСП: нет'))));
+ const dates=M.auditDateSummary(i,v);
+ const meta=h('section',{class:'evga-document-details document-info-side doc-summary','aria-label':'Сведения о документе'},h('h3',{class:'doc-summary-title'},'Сведения о документе'),h('div',{class:'doc-summary-block'},h('strong',{class:'doc-summary-number'},esc(registration)),v.headMark?h('span',{class:'doc-summary-muted'},'Зарегистрирован '+fmt(v.headMark.at)):'',h('span',{class:'doc-summary-muted'},'Создан '+fullDate(v.createdAt))),h('dl',{class:'doc-summary-rows'},summaryRow(sameResponsible?'Автор и ответственный':'Автор',shortPersonName(author),author),!sameResponsible?summaryRow('Ответственный',shortPersonName(i.assigned),i.assigned):''),h('div',{class:'doc-summary-block doc-summary-audit'},h('span',{class:'doc-summary-caption'},'Дело '+esc(i.event)),h('strong',{class:'doc-summary-object'},esc(i.name)),h('span',{class:'doc-summary-muted'},'БИН '+esc(i.bin)),h('dl',{class:'doc-summary-rows doc-summary-dates'},summaryRow('Цель (предмет) аудита',v.values.context?.purposeRu||i.purpose||'—'),summaryRow('Период аудита',dates.period+(dates.periodDemo?' · демо':'')),summaryRow('Сроки аудита',dates.term+(dates.termDemo?' · демо':''))),h('ul',{class:'doc-summary-tags','aria-label':'Признаки аудита'},h('li',{title:'Признак ДСП'},'ДСП: нет'))));
  const nav=M.schemaFor(i.level,v).sections.filter(s=>!s.embedded&&(s.view||s.fields.some(f=>!f.hidden))).map(s=>btn('scroll','• '+esc(s.title),{class:'anchor-link','data-section':s.key}));
  nav.push(btn('scroll','• Вложения',{class:'anchor-link','data-section':'attachments'}));
  const versions=[...i.vga.revisions].reverse().map(r=>btn('version',h('strong',{},'Версия №'+r.number)+h('span',{},esc(r.status))+h('time',{},fullDate(r.createdAt)),{class:v.number===r.number?'selected':'','data-version':r.number,disabled:state.editing}));
@@ -282,7 +289,7 @@ function renderRowEditor(){
  const description=registry&&row.step==='description';
  const current=description?{...section,fields:section.fields.filter(f=>f.key==='description')}:section;
  const complete=M.fieldComplete(section.fields[0],row.values);
- open(registry?(row.index==null?'Добавить нарушение':'Изменить нарушение'):(row.index==null?'Добавить запись':'Изменить запись'),h('p',{class:'row-step'},registry?(description?'Шаг 1 из 2. Введите описание нарушения хотя бы на одном языке.':'Шаг 2 из 2. Заполните оценки для этого нарушения.'):esc(section.title)),btn('close','Отмена')+(description?btn('row-next','Продолжить',{disabled:!complete},true):btn('save-row','Сохранить',{},true)));
+ open(registry?(row.index==null?'Добавить оценку':'Изменить оценку'):(row.index==null?'Добавить запись':'Изменить запись'),h('p',{class:'row-step'},registry?(description?'Шаг 1 из 2. Введите описание нарушения хотя бы на одном языке.':'Шаг 2 из 2. Заполните оценки для этого нарушения.'):esc(section.title)),btn('close','Отмена')+(description?btn('row-next','Продолжить',{disabled:!complete},true):btn('save-row','Сохранить',{},true)));
  document.querySelector('.modal-body').insertAdjacentHTML('beforeend',h('div',{'data-row-editor':true},fields(current,row.values,'row',true)));
 }
 function manualTaskDialog(values={}){
@@ -342,7 +349,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
  const el=e.target;
  if(el.dataset.field==='row.category'&&state.row){state.row.values.category=el.value;const scroll=document.querySelector('.modal-body').scrollTop;renderRowEditor();document.querySelector('.modal-body').scrollTop=scroll;return;}
- if(el.dataset.field==='row.qualification'&&state.row){state.row.values.qualification=el.value;if(!el.value)state.row.values.kind='';const scroll=document.querySelector('.modal-body').scrollTop;renderRowEditor();document.querySelector('.modal-body').scrollTop=scroll;return;}
+ 
  if(el.id==='actor-select'){flush();close();Object.assign(state,{actor:el.value,version:null,editing:false,draft:null,editId:null,errors:[],actionItem:null,pendingAction:null});render();return;}
  if(el.id==='document-version'){state.version=Number(el.value);state.errors=[];render();return;}
  if(el.id==='source-version'){const i=item(),d=i.documents.find(d=>d.id===route().doc);go(sourceUrl(i,d,Number(el.value)));return;}
@@ -415,6 +422,13 @@ document.addEventListener('click',async e=>{
    const v=viewVersion(scope),key=scope.id+'|'+v.number,set=collapsed.get(key)||new Set(),id=button.dataset.panel;
    if(set.has(id))set.delete(id);else set.add(id);collapsed.set(key,set);
    const section=document.getElementById('form-'+id);section.classList.toggle('is-collapsed',set.has(id));button.setAttribute('aria-expanded',String(!set.has(id)));return;
+  }
+  if(name==='collapse-assessment'){
+   const v=viewVersion(scope),key=scope.id+'|'+v.number,set=collapsed.get(key)||new Set(),id=button.dataset.key;
+   if(set.has(id))set.delete(id);else set.add(id);collapsed.set(key,set);
+   const closed=set.has(id),card=button.closest('.registry-assessment');
+   card.classList.toggle('is-collapsed',closed);document.getElementById(button.getAttribute('aria-controls')).hidden=closed;
+   button.setAttribute('aria-expanded',String(!closed));button.title=closed?'Развернуть оценку':'Свернуть оценку';return;
   }
   if(name==='scroll'){
    const section=document.getElementById('form-'+button.dataset.section);section?.classList.remove('is-collapsed');section?.querySelector('.panel-toggle')?.setAttribute('aria-expanded','true');section?.scrollIntoView({behavior:'smooth',block:'start'});return;

@@ -80,11 +80,24 @@ test('доступны этапы 2 и 3 с новой оценкой по ре�
  assert.deepEqual(packet(3).documents.map(d=>d.id),['conclusion','instruction']);
 });
 const assessment = (id='a') => ({id,descriptionRu:'Описание '+id,descriptionKz:'Сипаттама '+id,category:'spending',qualification:'correct',kind:'financial',legislation:'correct',evidence:'complete',administrative:''});
-test('четыре разные категории соответствуют шаблону, вид содержит только финансовые и процедурные',()=>{
+test('четыре разные категории соответствуют шаблону, вид всегда видим и содержит финансовые и процедурные',()=>{
  assert.equal(CATEGORIES.length,4);assert.equal(new Set(CATEGORIES.map(c=>c.ru)).size,4);
  assert.match(CATEGORIES.at(-1).ru,/процедурным нарушениям/);
  assert.deepEqual(REGISTRY_FIELDS.find(f=>f.key==='kind').options,['financial','procedural']);
- assert.equal(REGISTRY_FIELDS.find(f=>f.key==='kind').showWhen,'qualification');
+ assert.equal(REGISTRY_FIELDS.find(f=>f.key==='kind').showWhen,undefined);
+});
+test('сводка дат использует даты дела ВГА, сохраняет неполный диапазон и не меняет исходные данные',()=>{
+ const i=packet();i.caseDates={periodFrom:'2024-01-01',periodTo:'2024-12-31',start:'2026-10-05',end:'2026-11-20'};
+ i.auditPeriod='Прежний период';i.auditDuration='Прежние сроки';const before=M.clone(i),dates=M.auditDateSummary(i);
+ assert.equal(dates.period,'01.01.2024 — 31.12.2024');assert.equal(dates.term,'05.10.2026 — 20.11.2026');
+ assert.equal(dates.periodDemo,false);assert.equal(dates.termDemo,false);assert.deepEqual(i,before);
+ delete i.caseDates.end;assert.equal(M.auditDateSummary(i).term,'05.10.2026 — Не указано');assert.equal(M.auditDateSummary(i).termDemo,false);
+});
+test('сводка сохраняет прежние периоды и сроки, отсутствующие данные обозначает демонстрационными',()=>{
+ const i=packet(),v={values:{context:{period:'Период из сохранённой формы',duration:'Сроки из сохранённой формы'}}};
+ assert.deepEqual(M.auditDateSummary(i,v),{period:'Период из сохранённой формы',term:'Сроки из сохранённой формы',periodDemo:false,termDemo:false});
+ const dates=M.auditDateSummary(i);assert.equal(dates.period,'01.01.2025 — 31.12.2025');assert.equal(dates.term,'01.12.2026 — 02.12.2026');
+ assert.equal(dates.periodDemo,true);assert.equal(dates.termDemo,true);
 });
 test('описание нарушения допускает любой из двух языков и не принимает пробелы, оценки валидируются отдельно',()=>{
  const row=assessment();row.descriptionRu='  ';
