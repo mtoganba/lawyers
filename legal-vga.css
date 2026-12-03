@@ -423,7 +423,6 @@ main#main { padding:24px 25px 40px; }
 .legal-vga .quality-objects-table td > .quality-state { display:inline-flex; margin-bottom:4px; }
 .legal-vga .stage-footnote { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
 .legal-vga .qc-stage .qc-facts { grid-template-columns:repeat(4,minmax(0,1fr)); }
-#modal .archive-frame { width:100%;height:55vh;min-height:350px;border:1px solid var(--line); }
 @media(max-width:1000px) { .legal-vga .qc-stage .qc-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .legal-vga .qc-stage .qc-facts { grid-template-columns:minmax(0,1fr); } }
 /* One registry violation is one independent assessment. */
@@ -437,3 +436,51 @@ main#main { padding:24px 25px 40px; }
 #modal .row-step { line-height:1.6;margin-bottom:18px;color:var(--muted); }
 #modal .selected-category-label { display:block;line-height:1.6;color:var(--muted);margin-top:5px; }
 #modal .field-label { line-height:1.55; }
+
+/* Заключение КК: вкладки «Форма заключения / Документы на контроле» — переключатель
+   в начале панели действий, как вкладки на странице «Контроль качества». */
+@media screen {
+  .legal-vga .evga-document-toolbar > .document-view-tabs {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .legal-vga .evga-document-toolbar > .document-view-tabs > button {
+    height: 32px;
+    margin: 0;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: none;
+  }
+  .legal-vga .evga-document-toolbar > .document-view-tabs > button + button {
+    border-left: 1px solid var(--line);
+  }
+  .legal-vga .evga-document-toolbar > .document-view-tabs > button.active {
+    background: var(--blue);
+    color: #fff;
+  }
+  .legal-vga .evga-document-toolbar > .document-view-tabs > button:disabled:not(.active) {
+    color: #a3acb8;
+  }
+}
+
+/* Same sidebar summary and route markup as VGA; keep it visible when columns stack. */
+.legal-vga .document-sidebar > .doc-summary { display:grid; }
+.legal-vga .participant-note { margin:10px 0 0; font-size:12px; line-height:1.5; }
+.legal-vga .document-view-tabs > button { display:inline-flex;align-items:center;justify-content:center;min-height:32px;line-height:20px;text-decoration:none;white-space:nowrap; }
+@media(max-width:600px) {
+ .legal-vga .evga-document-toolbar > .document-view-tabs { max-width:100%;overflow-x:auto; }
+ .legal-vga .document-view-tabs > button { flex-shrink:0; }
+}
