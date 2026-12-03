@@ -34,7 +34,7 @@ export const QUALITY_FORMS = Object.fromEntries([2,3].map(level=>{
  ]};
  const registry={key:'registryAssessments',title:'Правовая оценка выявленных нарушений (по реестру)',collection:true,addLabel:'Добавить оценку',fields:structuredClone(REGISTRY_FIELDS)};
  const conclusion=get('conclusion');conclusion.title='Выводы и рекомендации по реестру';conclusion.fields.find(f=>f.key==='text').label='Выводы и рекомендации по реестру';
- original.sections=[quality,get('experts'),context,registry,conclusion];
+ original.sections=[quality,get('experts'),context,{key:'violationsView',title:'Нарушения',fields:[],view:'violations'},registry,conclusion];
  return [level,{...original,version:2}];
 }));
 export const schemaFor = (level,version) => version?.formVersion===1 ? VGA_FORMS[level] : QUALITY_FORMS[level];

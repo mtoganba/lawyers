@@ -1,0 +1,317 @@
+/* Read-only ViolationDetails styling from the supplied VGA reference. */
+/* Сведения нарушения блоками (реестр и заключение КК2). */
+.violation-view {
+  display: grid;
+  gap: 14px;
+  container-type: inline-size;
+}
+.violation-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  color: var(--muted, #596773);
+  font-size: 13px;
+}
+.violation-view-head strong {
+  color: var(--text, #1f2933);
+}
+.violation-view-number {
+  margin-right: 10px;
+  font-size: 15px;
+}
+/* Статус нарушения — цветной меткой в шапке, видно сразу. */
+.violation-view-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--line-soft, var(--blue-line));
+  border-radius: 999px;
+  background: #f4f6f8;
+  color: var(--muted, #596773);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.violation-view-status::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+.violation-view-status.active {
+  border-color: #bfe3c9;
+  background: #edf8ef;
+  color: #2f8a4a;
+}
+.violation-view-status.pending {
+  border-color: #f1d9a8;
+  background: #fff8ea;
+  color: #9a5b00;
+}
+.violation-view-status.rejected {
+  border-color: #f3c4c4;
+  background: #fdf0f0;
+  color: #b42318;
+}
+.violation-view-context {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #d6e6f0;
+  border-radius: 8px;
+  background: var(--blue-soft);
+}
+.violation-view-context > span,
+.violation-view dt {
+  color: var(--muted, #596773);
+  font-size: 12px;
+  line-height: 16px;
+}
+.violation-view-context > strong {
+  font-size: 14px;
+  line-height: 20px;
+}
+.violation-view-context dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+  margin: 8px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed #c9dbe7;
+}
+.violation-view dl {
+  margin: 0;
+}
+.violation-view dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+.violation-view section {
+  display: grid;
+  gap: 8px;
+}
+.violation-view h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #1f2933);
+}
+/* Тип нарушения заголовком, вид, последствия и принципы — одной строкой под ним. */
+.violation-view-kind {
+  display: grid;
+  gap: 4px;
+}
+.violation-view-kind > strong {
+  font-size: 14px;
+  line-height: 20px;
+}
+.violation-view-kind dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.violation-view-kind dl > div {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+}
+.violation-view-kind dt {
+  flex: none;
+}
+.violation-view-kind dd {
+  margin: 0;
+  font-weight: 500;
+}
+/* Суммы формулой: сумма − устранено = остаток. */
+.violation-view-sums {
+  gap: 0;
+  border: 1px solid var(--line-soft, var(--blue-line));
+  border-radius: 8px;
+  overflow: hidden;
+}
+/* Подсетка: подписи сверху, суммы трёх ячеек — на одной линии, даже если подпись в две строки. */
+.violation-view-sums dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+}
+.violation-view-sums dl > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 4px;
+  padding: 10px 12px;
+}
+.violation-view-sums dd {
+  align-self: end;
+}
+.violation-view-sums dl > div + div {
+  border-left: 1px solid var(--line-soft, var(--blue-line));
+}
+.violation-view-sums dt i {
+  font-style: normal;
+  font-weight: 700;
+}
+.violation-view-sums dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.violation-view-sums dd span,
+.violation-view-sums > p strong span {
+  color: var(--muted, #596773);
+  font-size: 11px;
+  font-weight: 500;
+}
+.violation-view-sums .warn {
+  background: #fff8ea;
+}
+.violation-view-sums .warn dd {
+  color: #9a5b00;
+}
+.violation-view-sums .ok {
+  background: #edf8ef;
+}
+.violation-view-sums .ok dd {
+  color: #2f8a4a;
+}
+.violation-view-sums > p {
+  margin: 0;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line-soft, var(--blue-line));
+  background: #f9fafb;
+  color: var(--muted, #596773);
+  font-size: 12px;
+  line-height: 16px;
+}
+.violation-view-sums > p strong {
+  color: var(--text, #1f2933);
+}
+/* Меры в ходе аудита — под формулой колонками, только заполненные. */
+.violation-view-sums-measures {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line-soft, var(--blue-line));
+}
+.violation-view-sums-measures > span {
+  color: var(--muted, #596773);
+  font-size: 12px;
+  line-height: 16px;
+}
+.violation-view-sums .violation-view-sums-measures dl {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: auto;
+  gap: 2px 12px;
+}
+.violation-view-sums .violation-view-sums-measures dl > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 2px;
+  padding: 0;
+  border: 0;
+}
+.violation-view-sums-measures dt::first-letter {
+  text-transform: uppercase;
+}
+.violation-view-sums .violation-view-sums-measures dd {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+/* Узкая колонка или телефон: суммы друг под другом. */
+@container (max-width: 420px) {
+  .violation-view-sums dl {
+    grid-template-columns: 1fr;
+  }
+  .violation-view-sums dl > div + div {
+    border-top: 1px solid var(--line-soft, var(--blue-line));
+    border-left: 0;
+  }
+}
+.violation-view-desc {
+  gap: 6px;
+}
+.violation-view-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.violation-view-lang {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--line-soft, var(--blue-line));
+  border-radius: 999px;
+  background: #f4f6f8;
+}
+.violation-view-lang button {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted, #596773);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.violation-view-lang button.active {
+  background: var(--surface, #fff);
+  color: var(--blue);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+}
+.violation-view-text {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-soft, var(--blue-line));
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.violation-view-text p {
+  margin: 0;
+  white-space: pre-line;
+}
+.violation-view-text .violation-view-npa {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-soft, var(--blue-line));
+}
+.violation-view-npa > span {
+  display: block;
+  color: var(--muted, #596773);
+  font-size: 12px;
+}
+.quality-violation-modal {
+  width: min(760px, 100%);
+}
+
+
+.legal-vga .quality-violation-rows > li { grid-template-columns:26px minmax(0,1fr) auto auto; }
+.legal-vga .source-violation-tools { margin:0 0 16px; }
+.legal-vga #form-violationsView .source-data-note { margin:0 0 16px; }
+#modal .quality-violation-modal { width:100%; }
+#modal .source-violation-demo { margin:0 0 16px;padding:12px 14px;border:1px solid #f1d9a8;border-radius:8px;background:#fff8ea;color:#805000;font-size:14px;line-height:1.5; }
+#modal .violation-view :is(h4,dd,.violation-view-text) { font-size:14px;line-height:1.5; }
+#modal .source-violation-files { display:grid;gap:8px; }
+#modal .source-violation-files > div { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line-soft);border-radius:8px; }
+#modal .source-violation-files span { min-width:0;overflow-wrap:anywhere; }
+#modal .source-violation-files .button { flex:none; }
+@media(max-width:620px) {
+ .legal-vga .quality-violation-rows > li { grid-template-columns:26px minmax(0,1fr); }
+ .legal-vga .quality-violation-rows > li > .document-state { grid-column:2; }
+ .legal-vga .quality-violation-rows > li > .button { grid-column:2;justify-self:start; }
+ .violation-view-title { flex-wrap:wrap; }
+}

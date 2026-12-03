@@ -1,4 +1,5 @@
-import * as M from './legal-model.js?v=registry-conclusions-1';
+import * as M from './legal-model.js?v=source-violations-1';
+import { violationSource, violationAmounts, remediationTone } from './legal-violations.js?v=source-violations-1';
 import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=registry-form-1';
 import { conclusionPdf } from './legal-pdf.js?v=registry-form-1';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,7 +16,7 @@ const storedRecords=Array.isArray(original)?original:M.initialRecords();
 let records=M.migrateRecords(demoCleanupPending?M.removeRequestedDemoTasks(storedRecords):storedRecords);
 const state={actor:M.ACTORS[2].name,tab:'mine',search:'',version:null,editing:false,draft:null,language:'ru',zoom:80,errors:[],row:null};
 const main=document.querySelector('main'),modal=document.querySelector('#modal'),toastNode=document.querySelector('#toast');
-const collapsed=new Map();let saveTimer,toastTimer;
+const collapsed=new Map(),violationExamples=new Set();let saveTimer,toastTimer;
 const pdfCache=new Map();let pdfMount=0;
 async function pdfEntry(model){
  const key=JSON.stringify(model);
@@ -133,7 +134,7 @@ function progressFor(section,values){
 }
 function panel(key,title,body,actions='',progress=null){
  const i=item(),v=viewVersion(i),id=(i?.id||'')+'|'+(v?.number||0),closed=collapsed.get(id)?.has(key);
- const vga=['approved-remarks','quality','experts','conclusion'].includes(key),editing=state.editing&&canEdit(i),view=vga&&key!=='approved-remarks'&&!editing;
+ const vga=['approved-remarks','quality','experts','conclusion','violationsView'].includes(key),editing=state.editing&&canEdit(i),view=vga&&key!=='approved-remarks'&&!editing;
  if(vga&&!editing)progress=null;
  const counter=progress?.total?h('span',{class:'section-progress '+(progress.filled===progress.total?'is-done':'')},'Заполнено '+progress.filled+'/'+progress.total+' обязательных полей'):'';
  const check=vga&&progress?.total&&progress.filled>=progress.total?h('span',{class:'section-check',role:'img','aria-label':'Обязательные поля заполнены'},'✓'):'';
@@ -150,12 +151,44 @@ function collection(section,rows,editing){
  }).join('');
  return rows.map((r,index)=>h('article',{class:'record-card',id:'record-'+section.key+'-'+index},h('div',{class:'record-top'},h('h4',{},String(index+1)+'. '+esc(r.question||r.document||section.title)),editing?h('div',{class:'action-row'},btn('edit-row','Изменить',{'data-section':section.key,'data-index':index}),btn('remove-row','Удалить',{'data-section':section.key,'data-index':index})):''),fields(section,r,section.key+'.'+index,false))).join('');
 }
+const sourceViolationKey=(i,v)=>i.id+'|'+v.number;
+const sourceViolationRows=(i,v)=>violationSource(i,{example:violationExamples.has(sourceViolationKey(i,v))});
+const sourceMoney=value=>{
+ if(value==null||String(value).trim()==='')return '—';
+ const number=Number(String(value).replace(/\s/g,'').replace(',','.'));
+ return Number.isFinite(number)?new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(number)+' тыс. тенге':'—';
+};
+function violationsPanel(i,v){
+ const source=sourceViolationRows(i,v),hasSource=Array.isArray(i.violations)&&i.violations.length>0;
+ const note=h('p',{class:'muted source-data-note'},source.demo?'Учебный пример · демо. Эти записи показывают возможности блока и не являются нарушениями по данному объекту.':hasSource?'Исходные нарушения из данных дела · только для просмотра. Правовую оценку юрист заполняет в следующем блоке.':'Сведения о нарушениях пока не поступили. Интеграция с ВГА не подключена.');
+ const example=!hasSource?btn('violation-example',source.demo?'Скрыть пример':'Показать пример · демо',{'aria-pressed':source.demo}):'';
+ const list=source.rows.length?h('ol',{class:'popup-rows quality-violation-rows','aria-label':source.demo?'Демонстрационные нарушения':'Исходные нарушения'},source.rows.map((row,index)=>{
+  const title=row.violationType||row.kind||'Нарушение',action={'data-index':index,'aria-label':'Открыть нарушение №'+(index+1)};
+  return h('li',{},h('span',{class:'record-index'},index+1),btn('violation',h('strong',{},esc(title))+h('small',{},'Пункт отчёта '+esc(row.paragraph||'—')+' · '+sourceMoney(violationAmounts(row).amount)),{...action,class:'popup-row-title'}),h('span',{class:'document-state'},h('span',{class:'status '+remediationTone(row.remediation)},esc(row.remediation||'Статус не указан'))),btn('violation','Открыть',action));
+ })):'';
+ return note+(example?h('div',{class:'source-violation-tools'},example):'')+list;
+}
+function openViolation(i,index,language='Ru'){
+ const v=viewVersion(i),source=sourceViolationRows(i,v),row=source.rows[index];if(!row)return;
+ const amounts=violationAmounts(row),pair=(label,value)=>h('div',{},h('dt',{},esc(label)),h('dd',{},esc(value==null||value===''?'—':value)));
+ const qualified=[row.violationTypeCode,row.violationType||row.kind].filter(Boolean).join(' ');
+ const context=h('div',{class:'violation-view-context'},h('span',{},'Вопрос аудита'),h('strong',{},esc(row.question||row.questionId||'Не указан')),h('dl',{},pair('Тип объекта риска',row.riskType),pair('Объект риска',row.riskObject),pair('Номер объекта риска',row.riskNumber)));
+ const kind=h('div',{class:'violation-view-kind'},h('strong',{},esc(qualified||'Тип нарушения не указан')),h('dl',{},pair('Вид',row.kind),row.consequence?pair('Последствия',[row.consequenceCode,row.consequence].filter(Boolean).join(' · ')):'',row.principles?pair('Принципы',row.principles):''));
+ const measures=[['Возмещено',row.recovered],['Восстановлено',row.restored],['Отражено по учёту',row.accounted],['Приведено в соответствие',row.conformed]].filter(([,value])=>value!=null&&String(value).trim()!==''&&Number(value)!==0);
+ const sums=h('section',{class:'violation-view-sums','aria-label':'Суммы, тыс. тенге'},h('dl',{},pair('Сумма нарушения',sourceMoney(amounts.amount)),pair('− Устранено в ходе аудита',sourceMoney(amounts.resolved)),h('div',{class:amounts.remaining==null?'':amounts.remaining>0?'warn':'ok'},h('dt',{},'= Остаток неустранённых нарушений'),h('dd',{},sourceMoney(amounts.remaining)))),measures.length?h('div',{class:'violation-view-sums-measures'},h('span',{},'Устранено в ходе аудита, в том числе:'),h('dl',{},measures.map(([label,value])=>pair(label,sourceMoney(value))))):'',row.inefficientAmount!=null?h('p',{},'Неэффективно использованные средства: '+sourceMoney(row.inefficientAmount)):'');
+ const languages=h('span',{class:'violation-view-lang',role:'group','aria-label':'Язык описания нарушения'},[['Ru','Русский'],['Kz','Қазақша']].map(([key,label])=>btn('violation-language',label,{'data-language':key,'data-index':index,'aria-pressed':language===key,class:language===key?'active':''})));
+ const description=h('section',{class:'violation-view-desc'},h('div',{class:'violation-view-title'},h('h4',{},'Описание нарушения'),languages),h('div',{class:'violation-view-text',lang:language==='Kz'?'kk':'ru'},h('p',{},esc(row['description'+language]||'Описание не заполнено')),row['npa'+language]?h('p',{class:'violation-view-npa'},h('span',{},'Нарушенные положения НПА'),esc(row['npa'+language])):''));
+ const files=Array.isArray(row.files)?row.files:[];
+ const attachments=files.length?h('section',{},h('h4',{},'Подтверждающие файлы'),h('div',{class:'source-violation-files'},files.map((file,fileIndex)=>h('div',{},h('span',{},esc(file.name||file.title||'Документ '+(fileIndex+1))),typeof file.data==='string'&&file.data.startsWith('data:')?btn('violation-file','Скачать',{'data-index':index,'data-file':fileIndex}):h('small',{class:'muted'},'Файл не передан'))))):h('p',{class:'muted'},'Подтверждающие файлы не переданы.');
+ const body=h('div',{class:'quality-violation-modal'},source.demo?h('p',{class:'source-violation-demo'},'Учебный пример · демо. Данные и файл не являются материалами данного дела.'):'',h('div',{class:'violation-view'},h('div',{class:'violation-view-head'},h('span',{},'Пункт отчёта ',h('strong',{},esc(row.paragraph||'—'))),h('span',{class:'violation-view-status '+remediationTone(row.remediation)},esc(row.remediation||'Статус не указан'))),context,kind,sums,description,attachments));
+ open('Нарушение №'+(index+1),body,btn('close','Закрыть'));
+}
 function formPanel(i,v){
  const values=state.editing?state.draft:v.values,schema=M.schemaFor(i.level,v),editing=state.editing&&canEdit(i);
  const html=schema.sections.filter(s=>!s.embedded&&(s.view||s.fields.some(f=>!f.hidden))).map(s=>{
   let body='',actions='';
   if(s.view==='qualityExpert')body=h('div',{class:'object-details section-view person-card'},h('strong',{},esc(v.owner||i.assigned)),h('span',{},'Юрист'),h('span',{},'Правовое подразделение · демонстрация'));
-  else if(s.view==='violations')body=(i.violations||[]).length?table(['Пункт отчёта','Вопрос программы','Норма НПА','Сумма, тенге',''],i.violations.map((r,index)=>[esc(r.paragraph),esc(r.question||r.questionId),esc(r.npaRu||'—'),esc(r.reimbursement||0),btn('violation','Подробнее',{'data-index':index})])):h('p',{class:'muted'},'В переданном комплекте сведения о нарушениях отсутствуют.');
+  else if(s.view==='violations')body=violationsPanel(i,v);
   else if(s.collection){body=collection(s,values[s.key]||[],editing);if(editing)actions=btn('add-row',iconPlus+esc(s.addLabel||'Добавить'),{'data-section':s.key});}
   else body=['quality','conclusion'].includes(s.key)?vgaFields(s,values[s.key]||{},s.key,editing):fields(s,values[s.key]||{},s.key,editing);
   if(s.key==='requirementRemarks'&&(values.requirementRemarks.present||values.remarks.length)){
@@ -484,7 +517,12 @@ document.addEventListener('click',async e=>{
   }
   if(name==='remove-attachment'){replace(M.action(scope,'remove-attachment',state.actor,{index:Number(button.dataset.index)}));render();return;}
   if(name==='source-download'){const r=route(),d=scope.documents.find(d=>d.id===r.doc),v=d.version===r.sourceVersion?d:d.history.find(v=>v.version===r.sourceVersion);if(v)download(v.title+'-v'+v.version+'.txt',document.querySelector('.source-document').innerText);return;}
-  if(name==='violation'){const r=scope.violations[Number(button.dataset.index)];open('Нарушение',table(['Сведение','Значение'],Object.entries(r).map(([k,v])=>[esc(k),esc(v)])),btn('close','Закрыть'));return;}
+  if(name==='violation-example'){const key=sourceViolationKey(scope,viewVersion(scope));if(violationExamples.has(key))violationExamples.delete(key);else violationExamples.add(key);render();return;}
+  if(name==='violation'||name==='violation-language'){openViolation(scope,Number(button.dataset.index),button.dataset.language==='Kz'?'Kz':'Ru');return;}
+  if(name==='violation-file'){
+   const row=sourceViolationRows(scope,viewVersion(scope)).rows[Number(button.dataset.index)],file=row?.files?.[Number(button.dataset.file)];
+   if(typeof file?.data==='string'&&file.data.startsWith('data:')){const response=await fetch(file.data),blob=await response.blob();if(allowed(scope.id))download(file.name||'Подтверждающий-документ',blob,blob.type);}return;
+  }
  }catch(error){notify(error.message||'Не удалось выполнить действие.');}
 });
 window.addEventListener('hashchange',()=>{flush();if(state.editId!==route().id){state.editing=false;state.draft=null;state.editId=null;}state.errors=[];render();window.scrollTo(0,0);});

@@ -72,7 +72,7 @@ test('доступны этапы 2 и 3 с новой оценкой по ре�
  assert.throws(()=>packet(1),/только/);
  for(const level of [2,3]){
   const schema=M.QUALITY_FORMS[level];
-  for(const key of ['requirements','coverage','coverageSummary','violationsView','requirementRemarks','remarks'])assert.ok(!schema.sections.some(s=>s.key===key));
+  for(const key of ['requirements','coverage','coverageSummary','requirementRemarks','remarks'])assert.ok(!schema.sections.some(s=>s.key===key));
   assert.ok(!schema.sections[0].fields.some(f=>f.key==='basis'));
   assert.deepEqual(schema.sections.find(s=>s.key==='context').fields.map(f=>f.key),['object','purpose']);
   assert.equal(schema.sections.find(s=>s.key==='registryAssessments').collection,true);
