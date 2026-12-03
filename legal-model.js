@@ -6,6 +6,8 @@ export const HEADS = [HEAD, 'Касымова Дана Ерлановна'];
 export const ACTORS = [...HEADS.map(name => ({ name, role: 'Руководитель юридической экспертизы' })), ...STAFF.map(name => ({ name, role: 'Юрист' }))];
 export const DRAFTS = ['Открыто', 'Проект', 'На доработке'];
 export const DECISIONS = { 'Без замечаний': 'Соответствуют', 'С замечаниями': 'Соответствуют с замечаниями', 'Не соответствуют': 'Не соответствуют' };
+export const AUDIT_TYPES = ['Аудит соответствия','Аудит финансовой отчетности'];
+export const CHECK_TYPES = ['Плановый','Внеплановый'];
 export const TABS = {
  mine: {title:'Мои действия',description:'Объекты и этапы, по которым действие требуется от вашей учётной записи.',emptyTitle:'Сейчас от вас не требуется действие',emptyText:'Здесь появятся объекты, когда вам потребуется назначить юриста, подготовить или рассмотреть заключение.'},
  legal:{title:'В работе ЮЭ',description:'Задания: назначение юриста, подготовка и рассмотрение заключений.',emptyTitle:'В работе ЮЭ пока нет заданий',emptyText:'Пока ВГА не подключена, руководитель создаёт демонстрационные задания вручную.'},
@@ -38,6 +40,14 @@ export function auditPurpose(item){
  }
  item.purposeKz ||= saved?.purposeKz||'';
  return item;
+}
+export function auditMetadata(item){
+ const auditType=String(item.auditType||'').trim(),checkType=String(item.checkType||'').trim(),hasFormat=typeof item.electronic==='boolean',manual=item.origin==='manual-demo';
+ return {
+  auditType:auditType||AUDIT_TYPES[0],checkType:checkType||CHECK_TYPES[0],
+  format:hasFormat&&item.electronic?'Электронный аудит':'Традиционный аудит',
+  auditTypeDemo:manual||!auditType,checkTypeDemo:manual||!checkType,formatDemo:manual||!hasFormat
+ };
 }
 export function auditDateSummary(item,version=latest(item)){
  const context=version?.values.context||{},dates=item.caseDates||{};
@@ -232,8 +242,12 @@ export function createPacket(records,values,now=new Date().toISOString(),actor=H
  const name=String(values.name||'').trim(),bin=String(values.bin||'').trim(),auditEvent=String(values.event||'').trim();
  assert(name&&/^\d{12}$/.test(bin)&&auditEvent,'Укажите наименование, БИН из 12 цифр и номер мероприятия.');
  assert(!records.some(x=>x.bin===bin&&x.event.trim()===auditEvent&&x.level===level),'Задание этого этапа уже существует.');
+ const auditType=String(values.auditType||AUDIT_TYPES[0]).trim(),checkType=String(values.checkType||CHECK_TYPES[0]).trim(),electronic=values.electronic??false;
+ assert(AUDIT_TYPES.includes(auditType)&&CHECK_TYPES.includes(checkType),'Выберите тип аудита и тип проверки из списка.');
+ assert([true,false,'true','false'].includes(electronic),'Выберите электронный или традиционный аудит.');
  const n=Math.max(12,...records.map(x=>Number(x.id.split('-').at(-1))||0))+1;
  const item={id:'ЮЭ-'+now.slice(0,4)+'-'+String(n).padStart(4,'0'),name,nameKz:String(values.nameKz||'').trim(),bin,event:auditEvent,purpose:String(values.purpose||'').trim(),purposeKz:String(values.purposeKz||'').trim(),purposeDemo:false,level,assigned:'',head:actor,status:'new',received:now.slice(0,10),origin:'manual-demo',directions:[],iteration:1,auditor:'Аудитор · демо',auditGroup:[],programQuestions:[],violations:[],history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false,vga:{schemaVersion:2,revisions:[],archivedConclusions:[],declined:null}};
+ Object.assign(item,{auditType,checkType,electronic:electronic===true||electronic==='true'});
  const specs=level===2?[['report','Аудиторский отчёт','АО','Основной документ'],['register','Реестр нарушений','РН','Приложение'],['proof','Аудиторские доказательства','АД','Подтверждающие материалы']]:[['conclusion','Аудиторское заключение','АЗ','Основной документ'],['instruction','Предписание на устранение нарушений','П','Итоговый документ']];
  item.documents=specs.map(([id,title,prefix,kind])=>({id,title,number:prefix+'-'+item.event,kind,version:1,date:item.received,history:[],content:'Демонстрационный документ ручного задания. Интеграция с ВГА не подключена.'}));
  auditPurpose(item);event(item,'Задание создано вручную · демо','Юридическая экспертиза '+level,actor,now);return item;

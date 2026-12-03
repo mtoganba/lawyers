@@ -100,6 +100,28 @@ test('сводка сохраняет прежние периоды и срок�
  const dates=M.auditDateSummary(i);assert.equal(dates.period,'01.01.2025 — 31.12.2025');assert.equal(dates.term,'01.12.2026 — 02.12.2026');
  assert.equal(dates.periodDemo,true);assert.equal(dates.termDemo,true);
 });
+test('признаки аудита читаются из дела ВГА, ложный электронный признак означает традиционный аудит',()=>{
+ const source={auditType:'Аудит финансовой отчетности',checkType:'Внеплановый',electronic:false},original=M.clone(source);
+ assert.deepEqual(M.auditMetadata(source),{auditType:'Аудит финансовой отчетности',checkType:'Внеплановый',format:'Традиционный аудит',auditTypeDemo:false,checkTypeDemo:false,formatDemo:false});
+ assert.deepEqual(source,original);
+ source.electronic=true;assert.equal(M.auditMetadata(source).format,'Электронный аудит');
+ delete source.checkType;const partial=M.auditMetadata(source);
+ assert.equal(partial.auditType,'Аудит финансовой отчетности');assert.equal(partial.auditTypeDemo,false);
+ assert.equal(partial.checkType,'Плановый');assert.equal(partial.checkTypeDemo,true);assert.equal(partial.formatDemo,false);
+ assert.deepEqual(M.auditMetadata({}),{auditType:'Аудит соответствия',checkType:'Плановый',format:'Традиционный аудит',auditTypeDemo:true,checkTypeDemo:true,formatDemo:true});
+});
+test('выбранные признаки демонстрационного задания сохраняются после переноса и создания заключения',()=>{
+ for(const format of ['false','true']){
+  let i=M.createPacket([],{name:'Объект',bin:'000000000123',event:'МЕТА-1',level:2,auditType:M.AUDIT_TYPES[1],checkType:'Внеплановый',electronic:format},T);
+  assert.equal(i.electronic,format==='true');
+  i=M.action(i,'assign',M.HEAD,{name:STAFF[0]},T);i=M.action(i,'create',STAFF[0],{},T);
+  const restored=M.migrateRecords([i])[0],meta=M.auditMetadata(restored);
+  assert.equal(meta.auditType,'Аудит финансовой отчетности');assert.equal(meta.checkType,'Внеплановый');
+  assert.equal(meta.format,format==='true'?'Электронный аудит':'Традиционный аудит');
+  assert.equal(meta.auditTypeDemo,true);assert.equal(meta.checkTypeDemo,true);assert.equal(meta.formatDemo,true);
+  assert.deepEqual(M.latest(restored).values,M.latest(i).values);
+ }
+});
 test('описание нарушения допускает любой из двух языков и не принимает пробелы, оценки валидируются отдельно',()=>{
  const row=assessment();row.descriptionRu='  ';
  assert.deepEqual(registryRowErrors(row),[]);
