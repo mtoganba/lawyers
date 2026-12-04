@@ -170,7 +170,7 @@ export function conclusionPreviewHtml(model, zoom = 80) {
 }
 
 export function conclusionFilename(model) {
-  const prefix = model.language === 'kz' ? 'Заң_сараптамасының_қорытындысы' : 'Юридическое_заключение';
+  const prefix = model.decisionTemplate ? (model.language === 'kz' ? 'Заң_сараптамасының_шешімі' : 'Решение_юридической_экспертизы') : (model.language === 'kz' ? 'Заң_сараптамасының_қорытындысы' : 'Юридическое_заключение');
   return `${prefix}_${clean(model.id).replace(/[^\p{L}\p{N}_-]/gu, '_')}_${model.language === 'kz' ? 'KZ' : 'RU'}.docx`;
 }
 

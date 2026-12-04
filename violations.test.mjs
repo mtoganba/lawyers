@@ -10,11 +10,12 @@ test('исходные нарушения доступны для просмот
  assert.equal(source.demo,false);assert.deepEqual(source.rows,item.violations);
  source.rows[0].descriptionRu='Изменение представления';source.rows[0].files[0].name='Другой файл';
  assert.deepEqual(item,original);
- for(const level of [2,3]){
-  const sections=M.QUALITY_FORMS[level].sections,view=sections.find(s=>s.key==='violationsView');
+ for(const schema of [M.QUALITY_FORMS[2],M.schemaFor(3,{formVersion:2})]){
+  const sections=schema.sections,view=sections.find(s=>s.key==='violationsView');
   assert.equal(view.view,'violations');assert.deepEqual(view.fields,[]);
   assert.ok(sections.indexOf(view)<sections.findIndex(s=>s.key==='registryAssessments'));
  }
+ assert.ok(!M.QUALITY_FORMS[3].sections.some(s=>s.key==='violationsView'));
 });
 test('суммы нарушения используют все меры, сохраняют нулевые значения и переданный остаток',()=>{
  assert.deepEqual(violationAmounts({amount:'2 500,5',recovered:500,restored:200,accounted:50,conformed:10.5}),{amount:2500.5,remaining:1740,resolved:760.5});

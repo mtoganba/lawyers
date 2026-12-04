@@ -1,15 +1,45 @@
-import { CATEGORIES, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=registry-form-1';
+import { CATEGORIES, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=final-decision-1';
 import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-form-1';
-import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=registry-form-1';
-export { conclusionWord, conclusionFilename } from './print-forms.js?v=registry-form-1';
+import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
+export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
 
 export function conclusionPreviewHtml(model,zoom){
  let html=previewHtml(model,zoom);
- if(!model.registryTemplate)return html.replace('width:816px;min-height:1056px;','width:794px;min-height:1123px;');
+ if(!model.registryTemplate)return html.replace('width:816px;min-height:1056px;','width:794px;min-height:1123px;').replace('@page{size:letter;',model.decisionTemplate?'@page{size:A4;':'@page{size:letter;');
  return html.replace('width:816px;min-height:1056px;padding:76px 76px 76px 94px;','width:1123px;min-height:794px;padding:40px 76px;').replace('</style>',`@page{size:A4 landscape;margin:10mm 20mm}.legal-document{font-size:10pt}.legal-document h1{font-size:12pt;margin-bottom:3pt}.legal-document p{margin-bottom:5pt}.legal-document table{font-size:10pt;line-height:1.05;margin:8pt 0}.legal-document th,.legal-document td{border-color:#000;padding:3pt;vertical-align:top}.legal-document th{background:white}.legal-document tr{break-inside:auto}</style>`);
 }
 const fmt=value=>value?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Oral'}).format(new Date(value.includes('T')?value:value+'T12:00:00+05:00')):'—';
+function finalDecisionModel(item,version,language){
+ const kz=language==='kz',text=(ru,kk)=>kz?kk:ru,empty=text('Не выбрано','Таңдалмаған'),blocks=[];
+ const title=text('Решение по результатам юридической экспертизы заключительного этапа','Қорытынды кезеңдегі заң сараптамасының нәтижелері бойынша шешім');
+ const p=(content,extra={})=>blocks.push({type:'paragraph',text:String(content??''),...extra});
+ const decisions=kz?{'Без замечаний':'Сәйкес келеді','С замечаниями':'Ескертпелермен сәйкес келеді','Не соответствуют':'Сәйкес келмейді'}:{'Без замечаний':'Соответствуют','С замечаниями':'Соответствуют с замечаниями','Не соответствуют':'Не соответствуют'};
+ const documentNames={'Аудиторское заключение':'Аудиторлық қорытынды','Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама'};
+ p(version.status==='Активный'?text('Утверждено · демо','Бекітілді · демо'):text('Проект · демо','Жоба · демо'),{align:'right',size:10});
+ p(title,{style:'Title',align:'center',bold:true,size:14});
+ p(text('Юридическая экспертиза 3 · дело № ','Заң сараптамасы 3 · іс № ')+item.id,{align:'center',size:11});
+ const context=version.values.context||{};
+ p(text('Объект аудита: ','Аудит объектісі: ')+(kz?context.objectKz||item.nameKz||'Көрсетілмеген':context.objectRu||item.name));
+ p(text('БИН: ','БСН: ')+item.bin);
+ p(text('Аудиторское мероприятие № ','Аудиторлық іс-шара № ')+item.event);
+ p(text('Дата экспертизы: ','Сараптама күні: ')+fmt(version.values.quality.date));
+ blocks.push({type:'heading',text:text('Рассмотренные документы','Қаралған құжаттар')});
+ blocks.push({type:'table',columns:kz?['№','Құжаттың атауы','Нөмірі','Күні']:['№','Наименование документа','Номер','Дата'],widths:[500,4300,2900,1938],rows:version.sources.map((doc,index)=>[String(index+1),kz?doc.titleKz||documentNames[doc.title]||doc.title:doc.title,doc.number||'—',fmt(doc.date)])});
+ blocks.push({type:'heading',text:text('Решение по результатам экспертизы','Сараптама нәтижелері бойынша шешім')});
+ p(decisions[version.values.conclusion.decision]||empty,{align:'center',bold:true,size:14});
+ if(version.attachments?.length){
+  blocks.push({type:'heading',text:text('Приложения','Қосымшалар')});
+  version.attachments.forEach((file,index)=>p(String(index+1)+'. '+file.name,{size:11}));
+ }
+ p(text('Юрист: ','Заңгер: ')+(version.owner||item.assigned));
+ if(version.expertMark)p(text('Подписано юристом · демо: ','Заңгер қол қойды · демо: ')+fmt(version.expertMark.at),{size:10});
+ p(text('Руководитель юридической экспертизы: ','Заң сараптамасының басшысы: ')+(version.headMark?.by||version.route?.head||version.head||item.head||'—'));
+ if(version.headMark)p(text('Утверждено · демо: ','Бекітілді · демо: ')+fmt(version.headMark.at),{size:10});
+ p(text('Демонстрационный документ. Реальная ЭЦП не применяется.','Демонстрациялық құжат. Нақты ЭЦҚ қолданылмайды.'),{size:10});
+ return {id:item.id,level:3,language,title,draft:version.status!=='Активный',decisionTemplate:true,page:{width:11906,height:16838,contentWidth:9638,margin:{top:1134,bottom:1134,left:1134,right:1134}},blocks};
+}
 export function printModel(item,version,language='ru'){
+ if(item.level===3&&version.formVersion===3)return finalDecisionModel(item,version,language);
  if(version.formVersion!==2)return vgaPrintModel(item,version,language);
  const kz=language==='kz',empty=kz?'Толтырылмаған':'Не заполнено',v=version.values,blocks=[];
  const text=(ru,kzText)=>kz?kzText:ru;

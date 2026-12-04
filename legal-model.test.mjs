@@ -67,17 +67,20 @@ function routed(level=2,remarks=false){
  i=M.action(i,'sign',STAFF[0],{},T);
  return M.action(i,'submit',STAFF[0],{},T);
 }
-test('доступны этапы 2 и 3 с новой оценкой по реестру без удалённых блоков',()=>{
+test('основной этап содержит оценку по реестру, заключительный — только сведения, документы и решение',()=>{
  assert.deepEqual(Object.keys(M.QUALITY_FORMS),['2','3']);
  assert.throws(()=>packet(1),/только/);
- for(const level of [2,3]){
-  const schema=M.QUALITY_FORMS[level];
+ for(const schema of [M.QUALITY_FORMS[2],M.schemaFor(3,{formVersion:2})]){
   for(const key of ['requirements','coverage','coverageSummary','requirementRemarks','remarks'])assert.ok(!schema.sections.some(s=>s.key===key));
   assert.ok(!schema.sections[0].fields.some(f=>f.key==='basis'));
   assert.deepEqual(schema.sections.find(s=>s.key==='context').fields.map(f=>f.key),['object','purpose']);
   assert.equal(schema.sections.find(s=>s.key==='registryAssessments').collection,true);
   assert.equal(schema.sections.find(s=>s.key==='conclusion').title,'Выводы и рекомендации по реестру');
  }
+ const final=M.QUALITY_FORMS[3];
+ assert.equal(final.version,3);assert.deepEqual(final.sections.map(s=>s.key),['quality','documents','conclusion']);
+ assert.deepEqual(final.sections.flatMap(s=>s.fields).map(f=>f.key),['decision']);
+ assert.equal(M.latest(draft(2)).formVersion,2);assert.equal(M.latest(draft(3)).formVersion,3);
  assert.deepEqual(packet(3).documents.map(d=>d.id),['conclusion','instruction']);
 });
 const assessment = (id='a') => ({id,descriptionRu:'Описание '+id,descriptionKz:'Сипаттама '+id,category:'spending',qualification:'correct',kind:'financial',legislation:'correct',evidence:'complete',administrative:''});
@@ -339,6 +342,7 @@ test('подписание блокируется, если юрист вход�
 });
 test('печатная таблица Word содержит только выбранный язык, объединения и альбомный A4',async()=>{
  const i=routed(3,true),v=M.latest(i);
+ v.formVersion=2; // Сохранённое заключение прежней формы остаётся доступным в исходном виде.
  v.values.registryAssessments=[{id:'one',descriptionRu:'Описание RU',descriptionKz:'Сипаттама KZ',category:'revenue',qualification:'correct',kind:'financial',legislation:'incorrect',evidence:'incomplete',administrative:'incorrect'}];
  for(const language of ['ru','kz']){
   const model=printModel(i,v,language),text=JSON.stringify(model.blocks);
@@ -355,5 +359,71 @@ test('печатная таблица Word содержит только выб�
   assert.ok(xml.includes('<w:gridSpan w:val="5"/>'));assert.ok(xml.includes('<w:vMerge w:val="restart"/>'));
   assert.ok(xml.includes(language==='ru'?v.values.context.purposeRu:v.values.context.purposeKz));
   assert.ok(!xml.includes('Основание для проведения'));
+ }
+});
+
+test('заключительный этап требует только допустимое решение, каждый вариант проходит маршрут без текстового заключения',()=>{
+ for(const decision of Object.keys(M.DECISIONS)){
+  let i=M.action(packet(3),'assign',M.HEAD,{name:STAFF[0]},T);i=M.action(i,'create',STAFF[0],{},T);
+  assert.equal(M.isFinalDecision(i),true);assert.deepEqual(M.errorsFor(i).map(e=>e.path),['conclusion.decision']);
+  assert.throws(()=>M.action(i,'sign',STAFF[0],{},T),/Выберите решение/);
+  const values=M.clone(M.latest(i).values);values.conclusion.decision=decision;
+  i=M.action(i,'save',STAFF[0],{values},T);assert.deepEqual(M.errorsFor(i),[]);
+  assert.equal(M.latest(i).values.conclusion.textRu,'');assert.equal(M.latest(i).values.conclusion.textKz,'');
+  assert.deepEqual(M.latest(i).values.registryAssessments,[]);assert.deepEqual(M.latest(i).attachments,[]);
+  i=M.action(i,'sign',STAFF[0],{},T);i=M.action(i,'submit',STAFF[0],{},T);
+  assert.equal(M.step(i,3,M.HEAD).step,'Рассмотрение решения');
+  i=M.action(i,'approve',M.HEAD,{},T);assert.equal(M.latest(i).status,'Активный');
+  if(decision!=='Без замечаний'){
+   i=M.action(i,'source-correction',STAFF[0],{reason:'Доработаны итоговые документы'},T);
+   assert.equal(M.step(i,3,STAFF[0]).tone,'done');assert.ok(M.receivedCorrections(i));
+  }
+ }
+ const i=draft(3);for(const value of ['', 'toString','Любое решение']){
+  const values=M.clone(M.latest(i).values);values.conclusion.decision=value;
+  assert.equal(M.errorsFor(i,values).length,1);
+ }
+});
+test('прежний черновик этапа 3 получает краткую форму без потери данных, подписанная редакция сохраняет печатный вид',()=>{
+ const old=draft(3),v=M.latest(old);v.formVersion=2;
+ v.values.registryAssessments=[assessment('сохранённая')];v.values.conclusion.textRu='Прежний русский текст';v.values.conclusion.textKz='Бұрынғы қазақша мәтін';
+ const before=M.clone(old),next=M.migrateRecords([old])[0];
+ assert.deepEqual(old,before);assert.equal(M.latest(next).formVersion,3);assert.deepEqual(M.latest(next).values,v.values);
+ assert.deepEqual(M.migrateRecords([next])[0],next);
+ const signed=M.action(old,'sign',STAFF[0],{},T),snapshot=M.clone(signed),printed=printModel(signed,M.latest(signed),'kz');
+ const restored=M.migrateRecords([signed])[0];
+ assert.deepEqual(restored,snapshot);assert.equal(M.latest(restored).formVersion,2);
+ assert.deepEqual(printModel(restored,M.latest(restored),'kz'),printed);
+ const revised=M.action(restored,'revise',STAFF[0],{},T);
+ assert.equal(M.latest(revised).formVersion,3);assert.deepEqual(revised.vga.revisions[0],snapshot.vga.revisions[0]);
+});
+test('краткое решение сохраняет приложение, возврат на доработку и ограничения доступа',()=>{
+ let i=draft(3);const file={name:'Замечания.docx',size:10,data:'data:application/octet-stream;base64,dGVzdA=='};
+ i=M.action(i,'attach',STAFF[0],{file},T);i=M.action(i,'sign',STAFF[0],{},T);i=M.action(i,'submit',STAFF[0],{},T);
+ const returned=M.action(i,'return',M.HEAD,{reason:'Уточнить решение'},T);
+ assert.equal(M.latest(returned).formVersion,3);assert.equal(M.latest(returned).status,'На доработке');
+ assert.deepEqual(M.latest(returned).attachments,[file]);assert.equal(M.latest(returned).expertMark,null);
+ assert.throws(()=>M.action(returned,'save',STAFF[1],{values:M.latest(returned).values},T),/только для чтения/);
+ assert.throws(()=>M.action(returned,'sign',STAFF[1],{},T),/назначенному юристу/);
+});
+test('печатное решение RU/KZ содержит снимок документов и выбор, без текстовых выводов и таблицы реестра',async()=>{
+ const i=draft(3),v=M.latest(i);i.nameKz='Демонстрациялық аудит объектісі';v.values.context.objectKz=i.nameKz;
+ v.values.conclusion.decision='Не соответствуют';v.values.conclusion.textRu='Скрытый прежний текст RU';v.values.conclusion.textKz='Жасырын бұрынғы мәтін KZ';
+ v.values.registryAssessments=[assessment('скрытая')];v.attachments=[{name:'Ескертулер.docx',size:10,data:'data:text/plain;base64,dGVzdA=='}];
+ const number=v.sources[0].number;i.documents[0].number='Изменённый номер после подготовки';
+ for(const language of ['ru','kz']){
+  const model=printModel(i,v,language),content=JSON.stringify(model.blocks);
+  assert.equal(model.decisionTemplate,true);assert.equal(model.registryTemplate,undefined);
+  assert.ok(content.includes(language==='ru'?'Решение по результатам юридической экспертизы заключительного этапа':'Қорытынды кезеңдегі заң сараптамасының нәтижелері бойынша шешім'));
+  assert.ok(content.includes(language==='ru'?'Не соответствуют':'Сәйкес келмейді'));
+  assert.ok(content.includes(language==='ru'?'Аудиторское заключение':'Аудиторлық қорытынды'));
+  assert.ok(content.includes(language==='ru'?'Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама'));
+  assert.ok(content.includes(number));assert.ok(!content.includes('Изменённый номер после подготовки'));
+  assert.ok(content.includes('Ескертулер.docx'));assert.ok(!content.includes('Скрытый прежний текст RU'));assert.ok(!content.includes('Жасырын бұрынғы мәтін KZ'));
+  assert.equal(model.blocks.filter(b=>b.type==='table').length,1);assert.equal(model.blocks.find(b=>b.type==='table').rows.length,2);
+  const xml=wordXml(await (await conclusionWord(model)).arrayBuffer());
+  assert.match(xml,/<w:pgSz w:w="11906" w:h="16838"/);assert.ok(!xml.includes('landscape'));
+  assert.ok(xml.includes(language==='ru'?'Не соответствуют':'Сәйкес келмейді'));assert.ok(xml.includes(number));
+  assert.ok(!xml.includes('Скрытый прежний текст RU'));assert.ok(!xml.includes('Сводный реестр нарушений'));
  }
 });

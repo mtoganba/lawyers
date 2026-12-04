@@ -1,5 +1,5 @@
 import { STAFF, expertiseDocuments } from './core.js?v=no-final-summary-1';
-import { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=source-violations-1';
+import { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=final-decision-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD, 'Касымова Дана Ерлановна'];
@@ -9,14 +9,15 @@ export const DECISIONS = { 'Без замечаний': 'Соответству�
 export const AUDIT_TYPES = ['Аудит соответствия','Аудит финансовой отчетности'];
 export const CHECK_TYPES = ['Плановый','Внеплановый'];
 export const TABS = {
- mine: {title:'Мои действия',description:'Объекты и этапы, по которым действие требуется от вашей учётной записи.',emptyTitle:'Сейчас от вас не требуется действие',emptyText:'Здесь появятся объекты, когда вам потребуется назначить юриста, подготовить или рассмотреть заключение.'},
- legal:{title:'В работе ЮЭ',description:'Задания: назначение юриста, подготовка и рассмотрение заключений.',emptyTitle:'В работе ЮЭ пока нет заданий',emptyText:'Пока ВГА не подключена, руководитель создаёт демонстрационные задания вручную.'},
+ mine: {title:'Мои действия',description:'Объекты и этапы, по которым действие требуется от вашей учётной записи.',emptyTitle:'Сейчас от вас не требуется действие',emptyText:'Здесь появятся объекты, когда вам потребуется назначить юриста, подготовить или рассмотреть результат экспертизы.'},
+ legal:{title:'В работе ЮЭ',description:'Задания: назначение юриста, подготовка и рассмотрение результатов экспертиз.',emptyTitle:'В работе ЮЭ пока нет заданий',emptyText:'Пока ВГА не подключена, руководитель создаёт демонстрационные задания вручную.'},
  auditor:{title:'Ожидаем аудитора',description:'Материалы готовятся, ожидают передачи или исправления замечаний.',emptyTitle:'Нет объектов, ожидающих аудитора',emptyText:'Здесь появятся объекты, по которым аудитор готовит материалы или исправляет замечания.'},
  all:{title:'Все объекты',description:'Текущий шаг по каждому доступному объекту.',emptyTitle:'Объекты не найдены',emptyText:'Здесь появятся доступные вам аудиторские мероприятия.'}
 };
 export const clone = value => structuredClone(value);
 export const headOf = item => item.head || HEAD;
 export const latest = item => item?.vga?.revisions?.at(-1) || null;
+export const isFinalDecision = (item,version=latest(item)) => item?.level===3&&(!version||version.formVersion===3);
 export const isHead = (records, actor) => HEADS.includes(actor) || records.some(item => item.head === actor);
 export const canView = (records, item, actor) => Boolean(item && actor && (isHead(records, actor) || item.assigned === actor));
 export const visible = (records, actor) => records.filter(item => canView(records,item,actor));
@@ -28,7 +29,7 @@ const SOURCE_CORRECTION_EVENT='Получены исправления ауди�
 export function receivedCorrections(item){
  const v=latest(item);
  if(v?.status!=='Активный'||!sourceChanged(item))return null;
- const history=v.history||[],approvedIndex=history.findIndex(e=>e.action==='Заключение утверждено · демо'),approvedAt=Date.parse(v.headMark?.at||v.createdAt);
+ const history=v.history||[],approvedIndex=history.findIndex(e=>['Заключение утверждено · демо','Решение утверждено · демо'].includes(e.action)),approvedAt=Date.parse(v.headMark?.at||v.createdAt);
  // История редакции хранится от новых событий к старым. Учитываем получение после её утверждения,
  // в том числе сохранённое прежней версией макета, без изменения заключения или повторного нажатия.
  return history.find((e,index)=>e.action===SOURCE_CORRECTION_EVENT&&(approvedIndex<0||index<approvedIndex)&&(Number.isNaN(approvedAt)||Date.parse(e.time)>=approvedAt))||null;
@@ -84,12 +85,14 @@ function registryValues(item,values){
 function upgradeForms(item){
  auditPurpose(item);
  for(const v of item.vga.revisions){
+  if(v.formVersion===3)continue;
+  if(item.level===3&&v.formVersion===2&&DRAFTS.includes(v.status)&&!v.expertMark&&!v.headMark&&!v.route){v.formVersion=3;continue;}
   if(v.formVersion===2)continue;
   if(DRAFTS.includes(v.status)&&!v.expertMark&&!v.headMark&&!v.route){
    if(!v.formVersion&&(v.values.quality.basis||['legalBasis','type','period','duration','group','responsible','objects'].some(k=>v.values.context?.[k])||Object.values(v.values.requirements||{}).some(Boolean)||v.values.coverage?.length||Object.values(v.values.coverageSummary||{}).some(Boolean))){
     item.vga.archivedConclusions.push({label:'Форма до перехода к оценке по реестру',revisions:[{...clone(v),formVersion:1}]});
    }
-   v.values=registryValues(item,v.values);v.formVersion=2;
+   v.values=registryValues(item,v.values);v.formVersion=item.level===3?3:2;
   }else v.formVersion=1;
  }
  item.vga.schemaVersion=2;
@@ -100,7 +103,7 @@ const event = (item, text, detail, actor, now) => {
  item.history.unshift(e); if(latest(item)) latest(item).history.unshift(clone(e));
 };
 const revision = (item, values, actor, now, status='Открыто') => ({
- number:(latest(item)?.number || 0)+1,status,formVersion:2,values:registryValues(auditPurpose(item),values),owner:actor,head:headOf(item),createdAt:now,
+ number:(latest(item)?.number || 0)+1,status,formVersion:item.level===3?3:2,values:registryValues(auditPurpose(item),values),owner:actor,head:headOf(item),createdAt:now,
  sources:clone(item.documents),attachments:[],history:[],expertMark:null,headMark:null,route:null
 });
 export function migrateRecords(input) {
@@ -147,7 +150,8 @@ export function alignValues(values) {
  return next;
 }
 export function errorsFor(item,values=latest(item)?.values) {
- if(!values)return [{path:'',message:'Сначала создайте заключение.'}];
+ if(!values)return [{path:'',message:item.level===3?'Сначала создайте решение.':'Сначала создайте заключение.'}];
+ if(isFinalDecision(item))return Object.hasOwn(DECISIONS,values.conclusion?.decision)?[]:[{path:'conclusion.decision',message:'Выберите решение по результатам экспертизы.'}];
  const errors=[];
  for(const section of schemaFor(item.level,latest(item)).sections){
   if(section.view || section.key==='corrections')continue;
@@ -174,7 +178,7 @@ function refreshed(item,actor,now,values,status='Открыто'){
  const v=revision(item,values,actor,now,status);item.vga.revisions.push(v);return v;
 }
 function expert(item,actor){assert(item.assigned===actor && outsideGroup(item,actor),'Действие доступно назначенному юристу, не входящему в аудиторскую группу.');}
-function currentSources(item){assert(!sourceChanged(item),'Комплект изменился. Создайте актуальную редакцию заключения.');}
+function currentSources(item){assert(!sourceChanged(item),isFinalDecision(item)?'Комплект изменился. Создайте актуальную редакцию решения.':'Комплект изменился. Создайте актуальную редакцию заключения.');}
 export function action(input,kind,actor,data={},now=new Date().toISOString()){
  const item=clone(input);let v=latest(item);const head=actor===headOf(item);
  if(kind==='assign'){
@@ -199,26 +203,26 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
   if(v)item.vga.archivedConclusions.push({label:'Проект до отклонения этапа',revisions:clone(item.vga.revisions)});
   item.vga.revisions=[];event(item,'Юридическая экспертиза этапа отклонена',data.reason,actor,now);
  }else if(kind==='create'){
-  expert(item,actor);assert(!v&&!item.vga.declined,'Заключение уже создано или этап отклонён.');
+  expert(item,actor);assert(!v&&!item.vga.declined,isFinalDecision(item)?'Решение уже создано или этап отклонён.':'Заключение уже создано или этап отклонён.');
   const values=blankValues(item);
   values.coverage=(item.programQuestions||[]).map((q,i)=>({id:'coverage-'+i,indicator:q.indicator||'',question:q.number+'. '+q.title,paragraph:(item.violations||[]).filter(x=>x.questionId===q.id).map(x=>x.paragraph).join(', '),reimbursement:(item.violations||[]).filter(x=>x.questionId===q.id).reduce((s,x)=>s+Number(x.reimbursement||0),0)/1000,restoration:(item.violations||[]).filter(x=>x.questionId===q.id).reduce((s,x)=>s+Number(x.restoration||0),0)/1000,procedural:0,assessmentRu:'',assessmentKz:'',npaRu:(item.violations||[]).filter(x=>x.questionId===q.id).map(x=>x.npaRu).filter(Boolean).join('; '),npaKz:''}));
-  v=refreshed(item,actor,now,values);event(item,'Создан проект юридического заключения','Версия №'+v.number,actor,now);
+  v=refreshed(item,actor,now,values);event(item,isFinalDecision(item)?'Создан проект решения юридической экспертизы':'Создан проект юридического заключения','Версия №'+v.number,actor,now);
  }else if(kind==='save'){
   assert(editable(item,actor),'Эта редакция доступна только для чтения.');
   const values=alignValues(data.values);values.quality.level=String(item.level);
-  if(v.formVersion===2){values.context=clone(v.values.context);values.registryAssessments ||= [];}
-  v.values=values;event(item,'Сохранены поля заключения','Версия №'+v.number,actor,now);
+  if([2,3].includes(v.formVersion)){values.context=clone(v.values.context);values.registryAssessments ||= [];}
+  v.values=values;event(item,isFinalDecision(item)?'Сохранено решение юридической экспертизы':'Сохранены поля заключения','Версия №'+v.number,actor,now);
  }else if(kind==='sign'){
   expert(item,actor);assert(editable(item,actor),'Редакция не ожидает подписи юриста.');currentSources(item);
   const errors=errorsFor(item);assert(!errors.length,errors.map(e=>e.message).join('\n'));
   v.status='Подписан';v.expertMark={by:actor,at:now,mode:'demo'};event(item,'Демонстрация подписи юриста','Реальная ЭЦП не применяется.',actor,now);
  }else if(kind==='submit'){
-  expert(item,actor);assert(v?.status==='Подписан'&&v.expertMark,'Сначала подпишите заключение в демонстрационном режиме.');currentSources(item);
+  expert(item,actor);assert(v?.status==='Подписан'&&v.expertMark,isFinalDecision(item)?'Сначала подпишите решение в демонстрационном режиме.':'Сначала подпишите заключение в демонстрационном режиме.');currentSources(item);
   v.status='На утверждении';v.route={expert:actor,head:headOf(item),status:'На утверждении',sentAt:now};
-  event(item,'Заключение направлено руководителю',headOf(item),actor,now);
+  event(item,isFinalDecision(item)?'Решение направлено руководителю':'Заключение направлено руководителю',headOf(item),actor,now);
  }else if(['approve','return','reject'].includes(kind)){
-  assert(head&&v?.status==='На утверждении','Решение доступно руководителю, которому направлено заключение.');currentSources(item);
-  if(kind==='approve'){assert(v.expertMark,'В этой редакции отсутствует демонстрационная подпись юриста.');v.status='Активный';v.headMark={by:actor,at:now,mode:'demo'};v.route.status='Утверждено';event(item,'Заключение утверждено · демо',DECISIONS[v.values.conclusion.decision],actor,now);}
+  assert(head&&v?.status==='На утверждении','Утверждение доступно руководителю, которому направлен документ.');currentSources(item);
+  if(kind==='approve'){assert(v.expertMark,'В этой редакции отсутствует демонстрационная подпись юриста.');v.status='Активный';v.headMark={by:actor,at:now,mode:'demo'};v.route.status='Утверждено';event(item,isFinalDecision(item)?'Решение утверждено · демо':'Заключение утверждено · демо',DECISIONS[v.values.conclusion.decision],actor,now);}
   else{
    assert(data.reason?.trim(),'Укажите причину решения.');
    v.status=kind==='return'?'Возвращен на доработку':'Отклонен';if(v.route)v.route.status=v.status;
@@ -232,7 +236,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
   else {assert(!hasRemarks(item),'После утверждения с замечаниями новая редакция не создаётся. Замечания устраняет аудитор.');assert(['Подписан','Возвращен на доработку','Отклонен'].includes(v.status)||sourceChanged(item),'Создание новой редакции сейчас недоступно.');}
   const old=v,values=kind==='renew'?{...blankValues(item),quality:clone(v.values.quality)}:v.values;
   v=refreshed(item,actor,now,values);if(kind!=='renew')v.attachments=clone(old.attachments);
-  event(item,kind==='renew'?'Начата повторная юридическая экспертиза':kind==='recall'?'Заключение отозвано, создана новая редакция':'Создана новая редакция заключения',data.reason||'Обновлены версии документов комплекта.',actor,now);
+  event(item,kind==='renew'?'Начата повторная юридическая экспертиза':kind==='recall'?(isFinalDecision(item)?'Решение отозвано, создана новая редакция':'Заключение отозвано, создана новая редакция'):(isFinalDecision(item)?'Создана новая редакция решения':'Создана новая редакция заключения'),data.reason||'Обновлены версии документов комплекта.',actor,now);
  }else if(kind==='source-correction'){
   assert(actor===headOf(item)||actor===item.assigned,'Дело доступно руководителю и назначенному юристу.');assert(v?.status==='Активный','Демонстрация исправлений доступна после утверждения заключения.');assert(data.reason?.trim(),'Опишите исправления аудитора.');
   item.documents.forEach(doc=>{doc.history.push(clone({...doc,history:[]}));doc.version++;doc.date=now.slice(0,10);doc.content=(doc.content||'Демонстрационный фрагмент документа.')+'\nИсправления аудитора: '+data.reason;});
@@ -271,8 +275,8 @@ export function step(item,level,actor){
  if(!item)return s;const v=latest(item);
  if(item.vga.declined)return {...s,state:'Отклонена',tone:'done',step:'Юридическая экспертиза этапа отклонена',detail:item.vga.declined.reason,responsible:'—'};
  if(!item.assigned)return {...s,state:'В работе ЮЭ',tone:'working',step:'Назначить юриста',detail:'Руководитель назначает ответственного юриста на этап',responsible:headOf(item),mine:actor===headOf(item)};
- if(!v)return {...s,state:'В работе ЮЭ',tone:'working',step:'Создать заключение',detail:'Комплект передан назначенному юристу',responsible:item.assigned,mine:actor===item.assigned};
- if(v.status==='На утверждении')return {...s,state:'На утверждении',tone:'working',step:'Рассмотрение заключения',detail:'Заключение направлено руководителю юридической экспертизы',responsible:headOf(item),mine:actor===headOf(item)};
+ if(!v)return {...s,state:'В работе ЮЭ',tone:'working',step:isFinalDecision(item)?'Создать решение':'Создать заключение',detail:'Комплект передан назначенному юристу',responsible:item.assigned,mine:actor===item.assigned};
+ if(v.status==='На утверждении')return {...s,state:'На утверждении',tone:'working',step:isFinalDecision(item)?'Рассмотрение решения':'Рассмотрение заключения',detail:isFinalDecision(item)?'Решение направлено руководителю юридической экспертизы':'Заключение направлено руководителю юридической экспертизы',responsible:headOf(item),mine:actor===headOf(item)};
  if(v.status==='Активный'){
   if(hasRemarks(item)){
    if(receivedCorrections(item))return {...s,state:'Завершено',tone:'done',step:'Исправления аудитора получены',detail:'Исправленные документы получены. Повторная юридическая экспертиза не требуется.',responsible:'—'};
@@ -281,7 +285,7 @@ export function step(item,level,actor){
   if(sourceChanged(item))return {...s,state:'Комплект изменился',tone:'working',step:'Провести повторную экспертизу',detail:'Появились новые редакции документов',responsible:item.assigned,mine:actor===item.assigned};
   return {...s,state:'Завершено',tone:'done',step:'Юридическая экспертиза завершена',detail:'',responsible:'—'};
  }
- return {...s,state:v.status,tone:'working',step:v.status==='Подписан'?'Направить руководителю':v.status==='Отклонен'?'Создать новую редакцию':'Юрист готовит заключение',detail:'Версия №'+v.number,responsible:item.assigned,mine:actor===item.assigned};
+ return {...s,state:v.status,tone:'working',step:v.status==='Подписан'?'Направить руководителю':v.status==='Отклонен'?'Создать новую редакцию':isFinalDecision(item)?'Выбрать решение по результатам экспертизы':'Юрист готовит заключение',detail:'Версия №'+v.number,responsible:item.assigned,mine:actor===item.assigned};
 }
 export function queue(records,actor){
  return groupCases(records,actor).map(o=>{const pending=[o.stages[2],o.stages[3]].find(i=>i&&step(i,i.level,actor).tone!=='done');const item=pending||o.stages[3]||o.stages[2];if(!pending&&!o.stages[3]&&isHead(records,actor))return {...o,...step(null,3,actor),responsible:item.auditor};return {...o,...step(item,item.level,actor)};});

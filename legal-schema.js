@@ -24,7 +24,7 @@ export const REGISTRY_FIELDS = [
  select('evidence','Наличие и полнота документов, подтверждающих нарушение',EVIDENCE),
  select('administrative','Правильность применения ссылок на статьи КоАП (при наличии признаков состава административного правонарушения с указанием целесообразности направления в уполномоченные органы)',correct,{required:false,placeholder:'Не указано',hint:'Заполняется при наличии признаков состава административного правонарушения'})
 ];
-export const QUALITY_FORMS = Object.fromEntries([2,3].map(level=>{
+export const REGISTRY_FORMS = Object.fromEntries([2,3].map(level=>{
  const original=structuredClone(VGA_FORMS[level]);
  const get=key=>original.sections.find(s=>s.key===key);
  const quality=get('quality');quality.fields=quality.fields.filter(f=>f.key!=='basis');
@@ -37,7 +37,18 @@ export const QUALITY_FORMS = Object.fromEntries([2,3].map(level=>{
  original.sections=[quality,get('experts'),context,{key:'violationsView',title:'Нарушения',fields:[],view:'violations'},registry,conclusion];
  return [level,{...original,version:2}];
 }));
-export const schemaFor = (level,version) => version?.formVersion===1 ? VGA_FORMS[level] : QUALITY_FORMS[level];
+const decisionField=structuredClone(REGISTRY_FORMS[3].sections.find(s=>s.key==='conclusion').fields.find(f=>f.key==='decision'));
+decisionField.label='Решение по результатам экспертизы';
+decisionField.placeholder='Выберите решение';
+export const QUALITY_FORMS = {
+ 2:REGISTRY_FORMS[2],
+ 3:{...REGISTRY_FORMS[3],version:3,sections:[
+  {key:'quality',title:'Сведения о юридической экспертизе',heading:'Общая информация',fields:[],view:'finalDecisionInfo'},
+  {key:'documents',title:'Документы на экспертизе',fields:[],view:'finalDecisionDocuments'},
+  {key:'conclusion',title:'Решение по результатам экспертизы',fields:[decisionField]}
+ ]}
+};
+export const schemaFor = (level,version) => version?.formVersion===1 ? VGA_FORMS[level] : version?.formVersion===2 ? REGISTRY_FORMS[level] : QUALITY_FORMS[level];
 export const fieldComplete = (field,values) => field.type==='bilingual'
  ? Boolean(String(values[field.key+'Ru']||'').trim() || field.eitherLanguage&&String(values[field.key+'Kz']||'').trim())
  : values[field.key]!=null && String(values[field.key]).trim()!=='';
