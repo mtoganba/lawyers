@@ -37,18 +37,31 @@ export const REGISTRY_FORMS = Object.fromEntries([2,3].map(level=>{
  original.sections=[quality,get('experts'),context,{key:'violationsView',title:'Нарушения',fields:[],view:'violations'},registry,conclusion];
  return [level,{...original,version:2}];
 }));
-const decisionField=structuredClone(REGISTRY_FORMS[3].sections.find(s=>s.key==='conclusion').fields.find(f=>f.key==='decision'));
-decisionField.label='Решение по результатам экспертизы';
-decisionField.placeholder='Выберите решение';
+export const FINAL_DECISION_FIELD = {
+ ...REGISTRY_FORMS[3].sections.find(s=>s.key==='conclusion').fields.find(f=>f.key==='decision'),
+ label:'Решение по результатам экспертизы',
+ placeholder:'Выберите решение'
+};
+const finalInfo={key:'quality',title:'Сведения о юридической экспертизе',heading:'Общая информация',fields:[],view:'finalDecisionInfo'};
+const previousFinalForm={...REGISTRY_FORMS[3],version:3,sections:[
+ finalInfo,
+ {key:'documents',title:'Документы на экспертизе',fields:[],view:'finalDecisionDocuments'},
+ {key:'conclusion',title:FINAL_DECISION_FIELD.label,fields:[FINAL_DECISION_FIELD]}
+]};
+export const DOCUMENT_DECISION_VERSION=4;
 export const QUALITY_FORMS = {
  2:REGISTRY_FORMS[2],
- 3:{...REGISTRY_FORMS[3],version:3,sections:[
-  {key:'quality',title:'Сведения о юридической экспертизе',heading:'Общая информация',fields:[],view:'finalDecisionInfo'},
-  {key:'documents',title:'Документы на экспертизе',fields:[],view:'finalDecisionDocuments'},
-  {key:'conclusion',title:'Решение по результатам экспертизы',fields:[decisionField]}
+ 3:{...previousFinalForm,version:DOCUMENT_DECISION_VERSION,sections:[
+  finalInfo,
+  {key:'documentDecisions',title:'Решения по документам',fields:[],view:'finalDocumentDecisions'}
  ]}
 };
-export const schemaFor = (level,version) => version?.formVersion===1 ? VGA_FORMS[level] : version?.formVersion===2 ? REGISTRY_FORMS[level] : QUALITY_FORMS[level];
+export function schemaFor(level,version){
+ if(version?.formVersion===1)return VGA_FORMS[level];
+ if(version?.formVersion===2)return REGISTRY_FORMS[level];
+ if(level===3&&version?.formVersion===3)return previousFinalForm;
+ return QUALITY_FORMS[level];
+}
 export const fieldComplete = (field,values) => field.type==='bilingual'
  ? Boolean(String(values[field.key+'Ru']||'').trim() || field.eitherLanguage&&String(values[field.key+'Kz']||'').trim())
  : values[field.key]!=null && String(values[field.key]).trim()!=='';

@@ -1,4 +1,4 @@
-import { CATEGORIES, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=final-decision-1';
+import { CATEGORIES, DOCUMENT_DECISION_VERSION, FINAL_DECISION_FIELD, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=document-decisions-1';
 import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-form-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
@@ -13,7 +13,8 @@ function finalDecisionModel(item,version,language){
  const kz=language==='kz',text=(ru,kk)=>kz?kk:ru,empty=text('Не выбрано','Таңдалмаған'),blocks=[];
  const title=text('Решение по результатам юридической экспертизы заключительного этапа','Қорытынды кезеңдегі заң сараптамасының нәтижелері бойынша шешім');
  const p=(content,extra={})=>blocks.push({type:'paragraph',text:String(content??''),...extra});
- const decisions=kz?{'Без замечаний':'Сәйкес келеді','С замечаниями':'Ескертпелермен сәйкес келеді','Не соответствуют':'Сәйкес келмейді'}:{'Без замечаний':'Соответствуют','С замечаниями':'Соответствуют с замечаниями','Не соответствуют':'Не соответствуют'};
+ const decision=value=>choiceLabel(FINAL_DECISION_FIELD,value,language)||empty;
+ const byDocument=version.formVersion===DOCUMENT_DECISION_VERSION;
  const documentNames={'Аудиторское заключение':'Аудиторлық қорытынды','Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама'};
  p(version.status==='Активный'?text('Утверждено · демо','Бекітілді · демо'):text('Проект · демо','Жоба · демо'),{align:'right',size:10});
  p(title,{style:'Title',align:'center',bold:true,size:14});
@@ -24,9 +25,19 @@ function finalDecisionModel(item,version,language){
  p(text('Аудиторское мероприятие № ','Аудиторлық іс-шара № ')+item.event);
  p(text('Дата экспертизы: ','Сараптама күні: ')+fmt(version.values.quality.date));
  blocks.push({type:'heading',text:text('Рассмотренные документы','Қаралған құжаттар')});
- blocks.push({type:'table',columns:kz?['№','Құжаттың атауы','Нөмірі','Күні']:['№','Наименование документа','Номер','Дата'],widths:[500,4300,2900,1938],rows:version.sources.map((doc,index)=>[String(index+1),kz?doc.titleKz||documentNames[doc.title]||doc.title:doc.title,doc.number||'—',fmt(doc.date)])});
- blocks.push({type:'heading',text:text('Решение по результатам экспертизы','Сараптама нәтижелері бойынша шешім')});
- p(decisions[version.values.conclusion.decision]||empty,{align:'center',bold:true,size:14});
+ const columns=kz?['№','Құжаттың атауы','Нөмірі','Күні']:['№','Наименование документа','Номер','Дата'];
+ if(byDocument)columns.push(text('Решение','Шешім'));
+ const rows=version.sources.map((doc,index)=>{
+  const name=kz?doc.titleKz||documentNames[doc.title]||doc.title:doc.title;
+  const row=[String(index+1),name,doc.number||'—',fmt(doc.date)];
+  if(byDocument)row.push(decision(version.values.documentDecisions?.[index]));
+  return row;
+ });
+ blocks.push({type:'table',columns,widths:byDocument?[450,3200,2050,1238,2700]:[500,4300,2900,1938],rows});
+ if(!byDocument){
+  blocks.push({type:'heading',text:text('Решение по результатам экспертизы','Сараптама нәтижелері бойынша шешім')});
+  p(decision(version.values.conclusion.decision),{align:'center',bold:true,size:14});
+ }
  if(version.attachments?.length){
   blocks.push({type:'heading',text:text('Приложения','Қосымшалар')});
   version.attachments.forEach((file,index)=>p(String(index+1)+'. '+file.name,{size:11}));
@@ -39,7 +50,7 @@ function finalDecisionModel(item,version,language){
  return {id:item.id,level:3,language,title,draft:version.status!=='Активный',decisionTemplate:true,page:{width:11906,height:16838,contentWidth:9638,margin:{top:1134,bottom:1134,left:1134,right:1134}},blocks};
 }
 export function printModel(item,version,language='ru'){
- if(item.level===3&&version.formVersion===3)return finalDecisionModel(item,version,language);
+ if(item.level===3&&[3,DOCUMENT_DECISION_VERSION].includes(version.formVersion))return finalDecisionModel(item,version,language);
  if(version.formVersion!==2)return vgaPrintModel(item,version,language);
  const kz=language==='kz',empty=kz?'Толтырылмаған':'Не заполнено',v=version.values,blocks=[];
  const text=(ru,kzText)=>kz?kzText:ru;
