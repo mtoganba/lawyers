@@ -1,4 +1,9 @@
 /* VGA components: LangsView.css and RemarksCheckPanel.css; standalone shell adaptations below. */
+#toast {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
 /* Двуязычный текст в режиме просмотра. */
 .langs-view {
   display: grid;
