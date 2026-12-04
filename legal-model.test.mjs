@@ -33,15 +33,16 @@ test('новый реестр пуст, адресная очистка удал
 });
 test('ручное задание создаётся без данных прежних объектов, сохраняет RU/KZ и текущего руководителя',()=>{
  const values={name:' Новый объект ',nameKz:' Жаңа объект ',bin:'000000000123',event:' РУЧ-2026-1 ',level:3,purpose:' Введённая цель ',purposeKz:' Енгізілген мақсат '};
- const i=M.createPacket([],values,T,M.HEADS[1]);
- assert.equal(i.head,M.HEADS[1]);assert.equal(i.assigned,'');assert.equal(i.origin,'manual-demo');
+ const i=M.createPacket([],values,T,M.HEAD);
+ assert.equal(i.head,M.HEAD);assert.equal(i.assigned,'');assert.equal(i.origin,'manual-demo');
  assert.equal(i.name,'Новый объект');assert.equal(i.nameKz,'Жаңа объект');
  assert.equal(i.purpose,'Введённая цель');assert.equal(i.purposeKz,'Енгізілген мақсат');assert.equal(i.purposeDemo,false);
  assert.deepEqual(i.auditGroup,[]);assert.deepEqual(i.directions,[]);assert.deepEqual(i.vga.revisions,[]);
- assert.equal(i.history[0].author,M.HEADS[1]);assert.match(i.history[0].action,/вручную/);
+ assert.equal(i.history[0].author,M.HEAD);assert.match(i.history[0].action,/вручную/);
  assert.ok(!i.history.some(e=>/поступил из ВГА/.test(e.action)));
- assert.deepEqual(i.documents.map(d=>d.id),['conclusion','instruction']);
- const assigned=M.action(i,'assign',M.HEADS[1],{name:STAFF[0]},T),draft=M.action(assigned,'create',STAFF[0],{},T);
+ assert.deepEqual(i.documents.map(d=>d.id),['conclusion','instruction','approval-order']);
+ assert.equal(i.documents[2].title,'Приказ об утверждении аудиторского заключения');
+ const assigned=M.action(i,'assign',M.HEAD,{name:STAFF[0]},T),draft=M.action(assigned,'create',STAFF[0],{},T);
  assert.equal(M.latest(draft).values.context.objectRu,i.name);assert.equal(M.latest(draft).values.context.objectKz,i.nameKz);
  assert.equal(M.latest(draft).values.context.purposeRu,i.purpose);assert.equal(M.latest(draft).values.context.purposeKz,i.purposeKz);
 });
@@ -53,14 +54,16 @@ test('создание доступно руководителю, дубли э�
  assert.notEqual(next.id,i.id);assert.equal(M.groupCases([i,next],M.HEAD).length,1);
  assert.deepEqual(Object.keys(M.groupCases([i,next],M.HEAD)[0].stages),['2','3']);
 });
+const assessment = (id='a') => ({id,descriptionRu:'Описание '+id,descriptionKz:'Сипаттама '+id,category:'spending',qualification:'correct',kind:'financial',legislation:'correct',evidence:'complete',administrative:''});
 function draft(level=2){
  let i=M.action(packet(level),'assign',M.HEAD,{name:STAFF[0]},T);
  i=M.action(i,'create',STAFF[0],{},T);
  const values=M.clone(M.latest(i).values);
- if(level===3)values.documentDecisions=['Без замечаний','Без замечаний'];
+ if(level===3)values.documentDecisions=M.latest(i).sources.map(()=>'Без замечаний');
  else{
   values.conclusion.decision='Без замечаний';
   values.conclusion.textRu='Тестовый вывод RU';values.conclusion.textKz='Тест қорытындысы KZ';
+  values.registryAssessments=[assessment()];
  }
  return M.action(i,'save',STAFF[0],{values},T);
 }
@@ -92,9 +95,7 @@ test('основной этап содержит оценку по реестр�
  const previous=M.schemaFor(3,{formVersion:3});
  assert.deepEqual(previous.sections.flatMap(s=>s.fields).map(f=>f.key),['decision']);
  assert.equal(M.latest(draft(2)).formVersion,2);assert.equal(M.latest(draft(3)).formVersion,DOCUMENT_DECISION_VERSION);
- assert.deepEqual(packet(3).documents.map(d=>d.id),['conclusion','instruction']);
 });
-const assessment = (id='a') => ({id,descriptionRu:'Описание '+id,descriptionKz:'Сипаттама '+id,category:'spending',qualification:'correct',kind:'financial',legislation:'correct',evidence:'complete',administrative:''});
 test('четыре разные категории соответствуют шаблону, вид всегда видим и содержит финансовые и процедурные',()=>{
  assert.equal(CATEGORIES.length,4);assert.equal(new Set(CATEGORIES.map(c=>c.ru)).size,4);
  assert.match(CATEGORIES.at(-1).ru,/процедурным нарушениям/);
@@ -170,6 +171,7 @@ test('цель аудита заполняется демонстрационн�
 });
 test('миграция прежнего черновика архивирует удалённые поля, сохраняя выводы и повторно не дублируя архив',()=>{
  const i=draft(),old=M.latest(i);delete old.formVersion;i.vga.schemaVersion=1;
+ old.values.registryAssessments=[];
  old.values.quality.basis='Иное';old.values.requirements.complianceRu='Сохранённая оценка требований';old.values.coverage=[{question:'Старый вопрос'}];
  const before=M.clone(i),next=M.migrateRecords([i])[0],v=M.latest(next);
  assert.deepEqual(i,before);assert.equal(v.formVersion,2);assert.deepEqual(v.values.registryAssessments,[]);
@@ -179,6 +181,7 @@ test('миграция прежнего черновика архивирует 
 });
 test('подписанная прежняя редакция сохраняет исходные поля и подписи; после возврата используется новая форма',()=>{
  const i=routed();delete M.latest(i).formVersion;i.vga.schemaVersion=1;
+ M.latest(i).values.registryAssessments=[];
  M.latest(i).values.quality.basis='Иное';M.latest(i).values.requirements.complianceRu='Старый текст';
  const old=M.clone(M.latest(i)),next=M.migrateRecords([i])[0];
  assert.equal(M.latest(next).formVersion,1);assert.deepEqual(M.latest(next).values,old.values);assert.deepEqual(M.latest(next).expertMark,old.expertMark);
@@ -250,14 +253,21 @@ test('замена юриста у подписанной редакции не 
  assert.deepEqual(M.latest(next).attachments,M.latest(i).attachments);
  assert.equal(M.canView([next],next,STAFF[0]),false);assert.equal(M.canView([next],next,STAFF[1]),true);
 });
-test('замена руководителя отменяет прежний маршрут и требует новой подписи юриста',()=>{
- const original=routed();M.latest(original).attachments=[{name:'Приложение.txt',size:4,data:'data:text/plain;base64,dGVzdA=='}];
- const i=M.action(original,'change-head',M.HEAD,{name:M.HEADS[1],reason:'Замещение'},T);
- assert.equal(i.head,M.HEADS[1]);assert.equal(i.vga.revisions[0].route.status,'Заменён');
- assert.equal(M.latest(i).status,'Открыто');assert.equal(M.latest(i).expertMark,null);
- assert.deepEqual(M.latest(i).attachments,M.latest(original).attachments);
- assert.equal(i.vga.revisions[0].route.head,M.HEAD);
- assert.equal(M.latest(i).head,M.HEADS[1]);
+test('дела выбывшего руководителя переходят действующему, прежние отметки об утверждении сохраняются',()=>{
+ const retired='Касымова Дана Ерлановна',original=routed();
+ original.head=retired;M.latest(original).head=retired;M.latest(original).route.head=retired;
+ assert.equal(M.ACTORS.some(actor=>actor.name===retired),false);
+ assert.equal(M.canView([original],original,retired),false);
+ const restored=M.migrateRecords([original])[0],revision=M.latest(restored);
+ assert.equal(restored.head,M.HEAD);assert.equal(revision.head,M.HEAD);
+ assert.equal(revision.route.head,M.HEAD);assert.equal(revision.status,'На утверждении');
+ assert.deepEqual(revision.expertMark,M.latest(original).expertMark);
+ assert.throws(()=>M.action(restored,'approve',retired,{},T),/руководителю/);
+ assert.throws(()=>M.action(restored,'change-head',M.HEAD,{name:retired,reason:'Замещение'},T),/другого руководителя/);
+ const approved=M.action(restored,'approve',M.HEAD,{},T);
+ assert.equal(M.latest(approved).headMark.by,M.HEAD);
+ approved.head=retired;M.latest(approved).headMark.by=retired;
+ assert.deepEqual(M.latest(M.migrateRecords([approved])[0]).headMark,M.latest(approved).headMark);
 });
 test('замечания исправляет аудитор без новой редакции и без повторной экспертизы',()=>{
  for(const level of [2,3]){
@@ -326,11 +336,24 @@ test('ролевой фильтр применяется к этапам до о
  assert.equal(M.queue(records,STAFF[1])[0].level,3);
  assert.deepEqual(M.visible(records,M.HEAD),records);assert.deepEqual(M.visible(records,''),[]);
 });
+test('для основного этапа нужна хотя бы одна заполненная оценка, черновик можно сохранить без неё',()=>{
+ let i=draft(),values=structuredClone(M.latest(i).values);
+ values.registryAssessments=[];
+ i=M.action(i,'save',STAFF[0],{values},T);
+ assert.deepEqual(M.errorsFor(i).map(error=>error.path),['registryAssessments']);
+ assert.throws(()=>M.action(i,'sign',STAFF[0],{},T),/хотя бы одну оценку/);
+ values.registryAssessments=[{...assessment(),kind:''}];
+ i=M.action(i,'save',STAFF[0],{values},T);
+ assert.throws(()=>M.action(i,'sign',STAFF[0],{},T),/Вид/);
+ values.registryAssessments=[assessment()];
+ i=M.action(i,'save',STAFF[0],{values},T);
+ assert.equal(M.latest(M.action(i,'sign',STAFF[0],{},T)).status,'Подписан');
+});
 test('выводы по реестру допускают замечания без удалённого блока, прежние записи сохраняются',()=>{
  let i=draft(),values=structuredClone(M.latest(i).values);
- values.conclusion={decision:'С замечаниями',textRu:' ',textKz:''};i=M.action(i,'save',STAFF[0],{values},T);
+ values.conclusion={decision:'С замечаниями',textRu:'',textKz:''};i=M.action(i,'save',STAFF[0],{values},T);
  assert.equal(M.latest(i).values.requirementRemarks.present,true);
- assert.ok(M.errorsFor(i).some(e=>e.path==='conclusion.text'));
+ assert.deepEqual(M.errorsFor(i),[]);
  for(const language of ['Ru','Kz']){
   values=M.clone(M.latest(i).values);values.conclusion.textRu='';values.conclusion.textKz='';values.conclusion['text'+language]='Выводы '+language;
   i=M.action(i,'save',STAFF[0],{values},T);
@@ -351,11 +374,14 @@ test('подписание блокируется, если юрист вход�
  let i=draft();i.auditGroup=[STAFF[0]];
  assert.throws(()=>M.action(i,'sign',STAFF[0],{},T),/аудиторскую группу/);
 });
-test('печатная таблица Word содержит только выбранный язык, объединения и альбомный A4',async()=>{
+test('печатная таблица Word содержит выбранные категории и вид в скобках для каждого языка',async()=>{
  const i=routed(3,true),v=M.latest(i);
  v.formVersion=2; // Сохранённое заключение прежней формы остаётся доступным в исходном виде.
  v.values.conclusion.decision='С замечаниями';v.values.remarks=[exampleRemark];
- v.values.registryAssessments=[{id:'one',descriptionRu:'Описание RU',descriptionKz:'Сипаттама KZ',category:'revenue',qualification:'correct',kind:'financial',legislation:'incorrect',evidence:'incomplete',administrative:'incorrect'}];
+ v.values.registryAssessments=[
+  {...assessment('one'),descriptionRu:'Описание RU',descriptionKz:'Сипаттама KZ',category:'revenue',legislation:'incorrect',evidence:'incomplete',administrative:'incorrect'},
+  {...assessment('two'),category:'procedural',kind:'procedural'}
+ ];
  for(const language of ['ru','kz']){
   const model=printModel(i,v,language),text=JSON.stringify(model.blocks);
   assert.ok(text.includes(language==='ru'?'Описание RU':'Сипаттама KZ'));
@@ -367,6 +393,12 @@ test('печатная таблица Word содержит только выб�
   assert.ok(xml.includes(language==='ru'?'Описание RU':'Сипаттама KZ'));
   assert.ok(!xml.includes(language==='ru'?'Сипаттама KZ':'Описание RU'));
   assert.ok(xml.includes(language==='ru'?'Замечание RU':'Ескерту KZ'));
+  for(const category of CATEGORIES){
+   assert.equal(xml.includes(category[language]),['revenue','procedural'].includes(category.value));
+  }
+  assert.ok(xml.includes(language==='ru'?'(финансовые)':'(қаржылық)'));
+  assert.ok(xml.includes(language==='ru'?'(процедурные)':'(рәсімдік)'));
+  assert.doesNotMatch(xml,/Вид:|Түрі:/);
   assert.match(xml,/<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/);
   assert.ok(xml.includes('<w:gridSpan w:val="5"/>'));assert.ok(xml.includes('<w:vMerge w:val="restart"/>'));
   assert.ok(xml.includes(language==='ru'?v.values.context.purposeRu:v.values.context.purposeKz));
@@ -378,12 +410,12 @@ test('заключительный этап требует решение по �
  for(const decision of Object.keys(M.DECISIONS)){
   let i=M.action(packet(3),'assign',M.HEAD,{name:STAFF[0]},T);i=M.action(i,'create',STAFF[0],{},T);
   assert.equal(M.isFinalDecision(i),true);
-  assert.deepEqual(M.errorsFor(i).map(e=>e.path),['documentDecisions.0','documentDecisions.1']);
-  const values=M.clone(M.latest(i).values);values.documentDecisions[0]='Без замечаний';
+  assert.deepEqual(M.errorsFor(i).map(e=>e.path),['documentDecisions.0','documentDecisions.1','documentDecisions.2']);
+  const values=M.clone(M.latest(i).values);values.documentDecisions=['Без замечаний','Без замечаний',''];
   i=M.action(i,'save',STAFF[0],{values},T);
-  assert.deepEqual(M.errorsFor(i).map(e=>e.path),['documentDecisions.1']);
-  assert.throws(()=>M.action(i,'sign',STAFF[0],{},T),/Предписание/);
-  values.documentDecisions[1]=decision;
+  assert.deepEqual(M.errorsFor(i).map(e=>e.path),['documentDecisions.2']);
+  assert.throws(()=>M.action(i,'sign',STAFF[0],{},T),/Приказ об утверждении/);
+  values.documentDecisions[2]=decision;
   i=M.action(i,'save',STAFF[0],{values},T);
   assert.deepEqual(M.errorsFor(i),[]);
   assert.equal(M.latest(i).values.conclusion.textRu,'');assert.equal(M.latest(i).values.conclusion.textKz,'');
@@ -391,7 +423,7 @@ test('заключительный этап требует решение по �
   i=M.action(i,'sign',STAFF[0],{},T);i=M.action(i,'submit',STAFF[0],{},T);
   assert.equal(M.step(i,3,M.HEAD).step,'Рассмотрение решения');
   i=M.action(i,'approve',M.HEAD,{},T);assert.equal(M.latest(i).status,'Активный');
-  assert.deepEqual(M.latest(i).values.documentDecisions,['Без замечаний',decision]);
+  assert.deepEqual(M.latest(i).values.documentDecisions,['Без замечаний','Без замечаний',decision]);
   assert.equal(M.step(i,3,STAFF[0]).tone,decision==='Без замечаний'?'done':'waiting');
   if(decision!=='Без замечаний'){
    i=M.action(i,'source-correction',STAFF[0],{reason:'Доработаны итоговые документы'},T);
@@ -403,16 +435,31 @@ test('заключительный этап требует решение по �
   assert.equal(M.errorsFor(i,values).length,1);
  }
 });
+test('приказ добавляется к черновику с двумя документами и сохраняет выбор по исходным документам',()=>{
+ const old=draft(3),v=M.latest(old);
+ old.documents.pop();v.sources.pop();v.values.documentDecisions=['С замечаниями','Без замечаний'];
+ const migrated=M.migrateRecords([old])[0];
+ assert.equal(old.documents.length,2);
+ assert.deepEqual(migrated.documents.map(doc=>doc.id),['conclusion','instruction','approval-order']);
+ assert.deepEqual(M.latest(migrated).values.documentDecisions,['С замечаниями','Без замечаний','']);
+ assert.deepEqual(M.errorsFor(migrated).map(error=>error.path),['documentDecisions.2']);
+ assert.equal(M.sourceChanged(migrated),false);
+ assert.deepEqual(M.migrateRecords([migrated])[0],migrated);
+ const signed=M.action(old,'sign',STAFF[0],{},T);
+ assert.deepEqual(M.migrateRecords([signed])[0],signed);
+ assert.equal(M.latest(signed).sources.length,2);
+});
 test('черновик с общим решением требует выбора по документам, подписанные редакции сохраняют печатный вид',()=>{
  for(const formVersion of [2,3]){
   const old=draft(3),v=M.latest(old);v.formVersion=formVersion;
+  old.documents.pop();v.sources.pop();
   delete v.values.documentDecisions;
   v.values.registryAssessments=[assessment('сохранённая')];
   v.values.conclusion={decision:'С замечаниями',textRu:'Прежний русский текст',textKz:'Бұрынғы қазақша мәтін'};
   const before=M.clone(old),next=M.migrateRecords([old])[0];
   assert.deepEqual(old,before);
   assert.equal(M.latest(next).formVersion,DOCUMENT_DECISION_VERSION);
-  assert.deepEqual(M.latest(next).values,{...v.values,documentDecisions:['','']});
+  assert.deepEqual(M.latest(next).values,{...v.values,documentDecisions:['','','']});
   assert.deepEqual(M.migrateRecords([next])[0],next);
   const signed=M.action(old,'sign',STAFF[0],{},T),snapshot=M.clone(signed),printed=printModel(signed,M.latest(signed),'kz');
   const restored=M.migrateRecords([signed])[0];
@@ -420,7 +467,7 @@ test('черновик с общим решением требует выбор�
   assert.deepEqual(printModel(restored,M.latest(restored),'kz'),printed);
   const revised=M.action(restored,'revise',STAFF[0],{},T);
   assert.equal(M.latest(revised).formVersion,DOCUMENT_DECISION_VERSION);
-  assert.deepEqual(M.latest(revised).values.documentDecisions,['','']);
+  assert.deepEqual(M.latest(revised).values.documentDecisions,['','','']);
   assert.deepEqual(revised.vga.revisions[0],snapshot.vga.revisions[0]);
  }
 });
@@ -440,16 +487,16 @@ test('краткое решение сохраняет приложение, в�
 test('новая редакция сохраняет решение по неизменившемуся документу при перестановке и требует выбрать решение по изменённому',()=>{
  const i=routed(3,true),v=M.latest(i);
  i.documents.reverse();
- i.documents[1].version++;
+ i.documents.at(-1).version++;
  const next=M.action(i,'recall',STAFF[0],{reason:'Получена новая версия заключения'},T);
- assert.deepEqual(M.latest(next).sources.map(doc=>doc.id),['instruction','conclusion']);
- assert.deepEqual(M.latest(next).values.documentDecisions,['С замечаниями','']);
+ assert.deepEqual(M.latest(next).sources.map(doc=>doc.id),['approval-order','instruction','conclusion']);
+ assert.deepEqual(M.latest(next).values.documentDecisions,['Без замечаний','С замечаниями','']);
  assert.deepEqual(next.vga.revisions[0].values.documentDecisions,v.values.documentDecisions);
- assert.deepEqual(M.errorsFor(next).map(error=>error.path),['documentDecisions.1']);
+ assert.deepEqual(M.errorsFor(next).map(error=>error.path),['documentDecisions.2']);
 });
 test('печатное решение RU/KZ выводит выбор рядом с каждым документом из проверенной редакции',async()=>{
  const i=draft(3),v=M.latest(i);i.nameKz='Демонстрациялық аудит объектісі';v.values.context.objectKz=i.nameKz;
- v.values.documentDecisions=['С замечаниями','Не соответствуют'];
+ v.values.documentDecisions=['С замечаниями','Не соответствуют','Без замечаний'];
  v.values.conclusion.decision='Без замечаний';v.values.conclusion.textRu='Скрытый прежний текст RU';v.values.conclusion.textKz='Жасырын бұрынғы мәтін KZ';
  v.values.registryAssessments=[assessment('скрытая')];v.attachments=[{name:'Ескертулер.docx',size:10,data:'data:text/plain;base64,dGVzdA=='}];
  const number=v.sources[0].number;i.documents[0].number='Изменённый номер после подготовки';
@@ -460,13 +507,15 @@ test('печатное решение RU/KZ выводит выбор рядом
   assert.ok(content.includes(language==='ru'?'Не соответствуют':'Сәйкес келмейді'));
   assert.ok(content.includes(language==='ru'?'Аудиторское заключение':'Аудиторлық қорытынды'));
   assert.ok(content.includes(language==='ru'?'Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама'));
+  assert.ok(content.includes(language==='ru'?'Приказ об утверждении аудиторского заключения':'Аудиторлық қорытындыны бекіту туралы бұйрық'));
   assert.ok(content.includes(number));assert.ok(!content.includes('Изменённый номер после подготовки'));
   assert.ok(content.includes('Ескертулер.docx'));assert.ok(!content.includes('Скрытый прежний текст RU'));assert.ok(!content.includes('Жасырын бұрынғы мәтін KZ'));
   const table=model.blocks.find(b=>b.type==='table');
   assert.equal(table.columns.at(-1),language==='ru'?'Решение':'Шешім');
   assert.deepEqual(table.rows.map(r=>[r[2],r[4]]),[
    [v.sources[0].number,language==='ru'?'Соответствуют с замечаниями':'Ескертпелермен сәйкес келеді'],
-   [v.sources[1].number,language==='ru'?'Не соответствуют':'Сәйкес келмейді']
+   [v.sources[1].number,language==='ru'?'Не соответствуют':'Сәйкес келмейді'],
+   [v.sources[2].number,language==='ru'?'Соответствуют':'Сәйкес келеді']
   ]);
   assert.ok(!model.blocks.some(b=>b.text===(language==='ru'?'Соответствуют':'Сәйкес келеді')));
   const xml=wordXml(await (await conclusionWord(model)).arrayBuffer());

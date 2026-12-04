@@ -1,4 +1,4 @@
-import { CATEGORIES, DOCUMENT_DECISION_VERSION, FINAL_DECISION_FIELD, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=document-decisions-1';
+import { CATEGORIES, DOCUMENT_DECISION_VERSION, FINAL_DECISION_FIELD, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=approval-order-1';
 import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-form-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
@@ -15,7 +15,11 @@ function finalDecisionModel(item,version,language){
  const p=(content,extra={})=>blocks.push({type:'paragraph',text:String(content??''),...extra});
  const decision=value=>choiceLabel(FINAL_DECISION_FIELD,value,language)||empty;
  const byDocument=version.formVersion===DOCUMENT_DECISION_VERSION;
- const documentNames={'Аудиторское заключение':'Аудиторлық қорытынды','Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама'};
+ const documentNames={
+  'Аудиторское заключение':'Аудиторлық қорытынды',
+  'Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама',
+  'Приказ об утверждении аудиторского заключения':'Аудиторлық қорытындыны бекіту туралы бұйрық'
+ };
  p(version.status==='Активный'?text('Утверждено · демо','Бекітілді · демо'):text('Проект · демо','Жоба · демо'),{align:'right',size:10});
  p(title,{style:'Title',align:'center',bold:true,size:14});
  p(text('Юридическая экспертиза 3 · дело № ','Заң сараптамасы 3 · іс № ')+item.id,{align:'center',size:11});
@@ -74,14 +78,16 @@ export function printModel(item,version,language='ru'){
   {header:true,cells:[{text:headers[0],rowSpan:2,bold:true,align:'center'},{text:text('Выводы о характере нарушения','Бұзушылықтың сипаты туралы қорытындылар'),span:4,bold:true,align:'center'}]},
   {header:true,cells:headers.slice(1).map(label=>({text:label,bold:true,align:'center'}))}
  ];
- const lookup=(key,value)=>choiceLabel(REGISTRY_FIELDS.find(f=>f.key===key),value,language)||empty;
+ const lookup=(key,value,fallback=empty)=>choiceLabel(REGISTRY_FIELDS.find(f=>f.key===key),value,language)||fallback;
  let number=0;
  for(const category of CATEGORIES){
-  rows.push({keepNext:true,cells:[full(category[language],{bold:true,italic:true,align:'center'})]});
   const matches=(v.registryAssessments||[]).filter(r=>r.category===category.value);
-  if(!matches.length)rows.push({cells:['','','','','']});
+  if(!matches.length)continue;
+  rows.push({keepNext:true,cells:[full(category[language],{bold:true,italic:true,align:'center'})]});
   for(const row of matches){
-   rows.push({cells:[String(++number)+'. '+languageValue(row,'description'),lookup('qualification',row.qualification)+'\n'+text('Вид: ','Түрі: ')+lookup('kind',row.kind),lookup('legislation',row.legislation),lookup('evidence',row.evidence),row.administrative?lookup('administrative',row.administrative):'—']});
+   const kind=lookup('kind',row.kind,'').toLocaleLowerCase(kz?'kk':'ru');
+   const qualification=lookup('qualification',row.qualification)+(kind?'\n('+kind+')':'');
+   rows.push({cells:[String(++number)+'. '+languageValue(row,'description'),qualification,lookup('legislation',row.legislation),lookup('evidence',row.evidence),row.administrative?lookup('administrative',row.administrative):'—']});
   }
  }
  rows.push({cells:[full(text('ВЫВОДЫ И РЕКОМЕНДАЦИИ ПО РЕЕСТРУ:','ТІЗІЛІМ БОЙЫНША ҚОРЫТЫНДЫЛАР МЕН ҰСЫНЫМДАР:')+'\n'+languageValue(v.conclusion,'text'))]});

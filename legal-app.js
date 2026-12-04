@@ -1,7 +1,7 @@
-import * as M from './legal-model.js?v=document-decisions-1';
-import { FINAL_DECISION_FIELD } from './legal-schema.js?v=document-decisions-1';
+import * as M from './legal-model.js?v=approval-order-1';
+import { FINAL_DECISION_FIELD } from './legal-schema.js?v=approval-order-1';
 import { violationSource, violationAmounts, remediationTone } from './legal-violations.js?v=source-violations-1';
-import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=document-decisions-1';
+import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=approval-order-1';
 import { conclusionPdf } from './legal-pdf.js?v=registry-form-1';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const h=(tag,attrs={},...body)=>'<'+tag+Object.entries(attrs).filter(([k,v])=>v!=null&&(v!==false||k.startsWith('aria-'))).map(([k,v])=>' '+k+(v===true&&!k.startsWith('aria-')?'':'="'+esc(v)+'"')).join('')+'>'+body.flat().join('')+'</'+tag+'>';
@@ -15,7 +15,7 @@ let original;try{original=JSON.parse(localStorage.getItem(KEY)||'null');}catch{}
 let demoCleanupPending=true;try{demoCleanupPending=localStorage.getItem(DEMO_CLEANUP)!=='done';}catch{}
 const storedRecords=Array.isArray(original)?original:M.initialRecords();
 let records=M.migrateRecords(demoCleanupPending?M.removeRequestedDemoTasks(storedRecords):storedRecords);
-const state={actor:M.ACTORS[2].name,tab:'mine',search:'',version:null,editing:false,draft:null,language:'ru',zoom:80,errors:[],row:null};
+const state={actor:M.ACTORS.find(actor=>actor.role==='Юрист').name,tab:'mine',search:'',version:null,editing:false,draft:null,language:'ru',zoom:80,errors:[],row:null};
 const main=document.querySelector('main'),modal=document.querySelector('#modal'),toastNode=document.querySelector('#toast');
 const collapsed=new Map(),violationExamples=new Set();let saveTimer,toastTimer;
 const pdfCache=new Map();let pdfMount=0;
@@ -80,7 +80,8 @@ function stage(o,level){
  const i=o.stages[level],v=M.latest(i),s=M.step(i,level,state.actor),head=i&&state.actor===M.headOf(i),declined=i?.vga.declined;
  const action=i&&!declined?(v?link(reviewUrl(i),M.isFinalDecision(i,v)?'Открыть решение':'Открыть заключение',{class:'button neutral'}):i.assigned===state.actor?btn('create',M.isFinalDecision(i)?'Создать решение':'Создать заключение',{'data-item':i.id},true):''):'';
  const docs=i?h('details',{class:'qc-sources'},h('summary',{},i.documents.length+' '+(i.documents.length===1?'документ':i.documents.length<5?'документа':'документов')),h('ul',{},i.documents.map(d=>h('li',{},link(sourceUrl(i,d,d.version),d.title),h('span',{},'v'+d.version))))):h('strong',{class:'qc-empty'},'Пока нет');
- const facts=(i?fact('Дело юридической экспертизы','№ '+i.id):'')+h('div',{class:'qc-fact'},h('span',{},'Руководитель юридической экспертизы'),h('strong',{},esc(i?M.headOf(i):'Не назначен')),head&&!declined?btn('show-head','Изменить',{class:'qc-link','data-item':i.id}):'')+fact('Ответственный юрист',i?.assigned||'Не назначен')+h('div',{class:'qc-fact'},h('span',{},'Документы этапа'),docs)+(declined?fact('Юридическая экспертиза отклонена · '+fullDate(declined.at)+' · '+declined.by,declined.reason,true):'');
+ const canReplaceHead=head&&!declined&&M.HEADS.some(name=>name!==M.headOf(i));
+ const facts=(i?fact('Дело юридической экспертизы','№ '+i.id):'')+h('div',{class:'qc-fact'},h('span',{},'Руководитель юридической экспертизы'),h('strong',{},esc(i?M.headOf(i):'Не назначен')),canReplaceHead?btn('show-head','Изменить',{class:'qc-link','data-item':i.id}):'')+fact('Ответственный юрист',i?.assigned||'Не назначен')+h('div',{class:'qc-fact'},h('span',{},'Документы этапа'),docs)+(declined?fact('Юридическая экспертиза отклонена · '+fullDate(declined.at)+' · '+declined.by,declined.reason,true):'');
  let assign='';
  if(head&&!declined){
   const select=h('select',{name:'expert',class:'select','aria-label':(i.assigned?'Новый юрист':'Юрист')+' — юридическая экспертиза '+level},h('option',{value:''},i.assigned?'Новый юрист: не выбран':'Юрист: не выбран'),M.ACTORS.filter(a=>a.role==='Юрист'&&a.name!==i.assigned).map(a=>h('option',{value:a.name},esc(a.name))));
@@ -129,20 +130,24 @@ function vgaFields(section,values,base,editing){
  return nodes.join('');
 }
 function progressFor(section,values){
+ if(section.minRows){
+  const filled=(values||[]).filter(row=>!M.registryRowErrors(row).length).length;
+  return {total:section.minRows,filled:Math.min(filled,section.minRows),units:'оценок',doneLabel:'Обязательная оценка заполнена'};
+ }
  const fields=section.fields.filter(f=>f.required&&!f.hidden&&!f.readOnly);
  const rows=section.collection?(values||[]):[values||{}];
  return {total:fields.length*rows.length,filled:rows.reduce((n,r)=>n+fields.filter(f=>M.fieldComplete(f,r)).length,0)};
 }
 function panel(key,title,body,actions='',progress=null){
  const i=item(),v=viewVersion(i),id=(i?.id||'')+'|'+(v?.number||0),closed=collapsed.get(id)?.has(key);
- const vga=['approved-remarks','quality','experts','conclusion','violationsView','documents','documentDecisions'].includes(key),editing=state.editing&&canEdit(i),view=vga&&key!=='approved-remarks'&&!editing;
+ const vga=['approved-remarks','quality','experts','conclusion','violationsView','registryAssessments','documents','documentDecisions'].includes(key),editing=state.editing&&canEdit(i),view=vga&&key!=='approved-remarks'&&!editing;
  if(vga&&!editing)progress=null;
- const counter=progress?.total?h('span',{class:'section-progress '+(progress.filled===progress.total?'is-done':'')},'Заполнено '+progress.filled+'/'+progress.total+' обязательных полей'):'';
- const check=vga&&progress?.total&&progress.filled>=progress.total?h('span',{class:'section-check',role:'img','aria-label':'Обязательные поля заполнены'},'✓'):'';
+ const counter=progress?.total?h('span',{class:'section-progress '+(progress.filled===progress.total?'is-done':'')},'Заполнено '+progress.filled+'/'+progress.total+' обязательных '+(progress.units||'полей')):'';
+ const check=vga&&progress?.total&&progress.filled>=progress.total?h('span',{class:'section-check',role:'img','aria-label':progress.doneLabel||'Обязательные поля заполнены'},'✓'):'';
  return h('section',{id:'form-'+key,class:'panel document-panel is-collapsible'+(vga?' vga-quality-panel':'')+(view?' is-view':'')+(key==='approved-remarks'?' remarks-check':'')+(closed?' is-collapsed':'')},h('div',{class:'panel-heading'},h('h3',{},btn('collapse',h('span',{},esc(title))+check,{class:'panel-toggle','data-panel':key,'aria-expanded':!closed,title:closed?'Развернуть раздел':'Свернуть раздел'})),counter||actions?h('div',{class:'panel-heading-actions'},counter,actions):''),h('div',{class:'document-inner panel-body'},body));
 }
 function collection(section,rows,editing){
- if(!rows.length)return h('p',{class:'muted'},'Записей пока нет');
+ if(!rows.length)return h('p',{class:'muted'},editing&&section.minRows?'Добавьте хотя бы одну оценку по реестру.':'Записей пока нет');
  if(section.key==='registryAssessments')return rows.map((r,index)=>{
   const i=item(),v=viewVersion(i),key='assessment-'+(r.id||'index-'+index),closed=collapsed.get(i.id+'|'+v.number)?.has(key)||false,id='record-'+section.key+'-'+index,title='Оценка №'+(index+1);
   const category=section.fields.find(f=>f.key==='category').choices.find(c=>c.value===r.category)?.ru||'Категория не выбрана';
@@ -565,6 +570,7 @@ document.addEventListener('click',async e=>{
    const missing=section.fields.find(f=>f.required&&!f.hidden&&!M.fieldComplete(f,row.values));if(missing){notify('Заполните «'+missing.label+'».');return;}
    if(row.sectionKey==='coverage'&&['reimbursement','restoration','procedural'].some(k=>Number(row.values[k])<0)){notify('Суммы не могут быть отрицательными.');return;}
    if(row.index==null)state.draft[row.sectionKey].push(row.values);else state.draft[row.sectionKey][row.index]=row.values;
+   if(row.sectionKey==='registryAssessments'&&state.errors.length)state.errors=M.errorsFor(scope,state.draft);
    close();render();saveDraft(true);return;
   }
   if(name==='remove-row'){state.draft[button.dataset.section].splice(Number(button.dataset.index),1);render();saveDraft(true);return;}

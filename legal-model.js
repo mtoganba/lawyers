@@ -1,8 +1,8 @@
 import { STAFF, expertiseDocuments } from './core.js?v=no-final-summary-1';
-import { DOCUMENT_DECISION_VERSION, QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=document-decisions-1';
+import { DOCUMENT_DECISION_VERSION, QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=approval-order-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment };
 export const HEAD = 'Ахметова Алия Маратовна';
-export const HEADS = [HEAD, 'Касымова Дана Ерлановна'];
+export const HEADS = [HEAD];
 export const ACTORS = [...HEADS.map(name => ({ name, role: 'Руководитель юридической экспертизы' })), ...STAFF.map(name => ({ name, role: 'Юрист' }))];
 export const DRAFTS = ['Открыто', 'Проект', 'На доработке'];
 export const DECISIONS = { 'Без замечаний': 'Соответствуют', 'С замечаниями': 'Соответствуют с замечаниями', 'Не соответствуют': 'Не соответствуют' };
@@ -15,11 +15,11 @@ export const TABS = {
  all:{title:'Все объекты',description:'Текущий шаг по каждому доступному объекту.',emptyTitle:'Объекты не найдены',emptyText:'Здесь появятся доступные вам аудиторские мероприятия.'}
 };
 export const clone = value => structuredClone(value);
-export const headOf = item => item.head || HEAD;
+export const headOf = item => HEADS.includes(item.head)?item.head:HEAD;
 export const latest = item => item?.vga?.revisions?.at(-1) || null;
 export const hasDocumentDecisions = version => version?.formVersion===DOCUMENT_DECISION_VERSION;
 export const isFinalDecision = (item,version=latest(item)) => item?.level===3&&(!version||version.formVersion===3||hasDocumentDecisions(version));
-export const isHead = (records, actor) => HEADS.includes(actor) || records.some(item => item.head === actor);
+export const isHead = (_records, actor) => HEADS.includes(actor);
 export const canView = (records, item, actor) => Boolean(item && actor && (isHead(records, actor) || item.assigned === actor));
 export const visible = (records, actor) => records.filter(item => canView(records,item,actor));
 export function documentDecision(values,index){
@@ -99,11 +99,44 @@ function registryValues(item,values){
  next.registryAssessments ||= [];
  return next;
 }
+const approvalOrderTitle='Приказ об утверждении аудиторского заключения';
+const isApprovalOrder=doc=>doc.id==='approval-order'||doc.title===approvalOrderTitle;
+function demoDocument(item,id,title,prefix,kind){
+ return {
+  id,title,kind,number:prefix+'-'+item.event,version:1,date:item.received,history:[],
+  content:'Демонстрационный документ ручного задания. Интеграция с ВГА не подключена.'
+ };
+}
+function ensureDemoApprovalOrder(item){
+ if(item.level!==3||item.origin!=='manual-demo')return null;
+ const existing=item.documents.find(isApprovalOrder);
+ if(existing)return existing;
+ const order=demoDocument(item,'approval-order',approvalOrderTitle,'ПР','Итоговый документ');
+ item.documents.push(order);
+ return order;
+}
+const isUnsignedDraft=version=>DRAFTS.includes(version.status)&&!version.expertMark&&!version.headMark&&!version.route;
 function upgradeForms(item){
  auditPurpose(item);
+ const current=latest(item);
+ if(!current||isUnsignedDraft(current)){
+  const order=ensureDemoApprovalOrder(item);
+  if(order&&current&&!current.sources.some(isApprovalOrder)){
+   current.sources.push(clone(order));
+   if(hasDocumentDecisions(current)){
+    current.values.documentDecisions=current.sources.map((_,index)=>documentDecision(current.values,index));
+   }
+  }
+ }
+ if(current&&[...DRAFTS,'Подписан','На утверждении'].includes(current.status)){
+  if(!HEADS.includes(current.head))current.head=item.head;
+  if(current.status==='На утверждении'&&current.route&&!HEADS.includes(current.route.head)){
+   current.route.head=item.head;
+  }
+ }
  for(const v of item.vga.revisions){
   if(hasDocumentDecisions(v))continue;
-  const unsignedDraft=DRAFTS.includes(v.status)&&!v.expertMark&&!v.headMark&&!v.route;
+  const unsignedDraft=isUnsignedDraft(v);
   if(![2,3].includes(v.formVersion)&&unsignedDraft){
    if(!v.formVersion&&(v.values.quality.basis||['legalBasis','type','period','duration','group','responsible','objects'].some(k=>v.values.context?.[k])||Object.values(v.values.requirements||{}).some(Boolean)||v.values.coverage?.length||Object.values(v.values.coverageSummary||{}).some(Boolean))){
     item.vga.archivedConclusions.push({label:'Форма до перехода к оценке по реестру',revisions:[{...clone(v),formVersion:1}]});
@@ -123,6 +156,7 @@ const event = (item, text, detail, actor, now) => {
  item.history.unshift(e); if(latest(item)) latest(item).history.unshift(clone(e));
 };
 function revision(item,values,actor,now,status='Открыто'){
+ if(DRAFTS.includes(status))ensureDemoApprovalOrder(item);
  const previous=latest(item),sources=clone(item.documents),nextValues=registryValues(auditPurpose(item),values);
  if(item.level===3){
   // Decisions belong to the reviewed versions, even if the packet is reordered.
@@ -143,7 +177,7 @@ function revision(item,values,actor,now,status='Открыто'){
 export function migrateRecords(input) {
  return clone(input).filter(item=>[2,3].includes(Number(item.level))).map(item=>{
   item.level=Number(item.level); item.documents=expertiseDocuments(item);
-  item.head ||= HEAD; item.history ||= []; item.versions ||= []; item.documents.forEach(doc=>{doc.history ||= [];});
+  item.head=headOf(item); item.history ||= []; item.versions ||= []; item.documents.forEach(doc=>{doc.history ||= [];});
   if([1,2].includes(item.vga?.schemaVersion)) return upgradeForms(item);
   auditPurpose(item);
   const values=blankValues(item);
@@ -198,13 +232,14 @@ export function errorsFor(item,values=latest(item)?.values) {
  for(const section of schemaFor(item.level,latest(item)).sections){
   if(section.view || section.key==='corrections')continue;
   const rows=section.collection?(values[section.key]||[]):[values[section.key]||{}];
+  if(section.minRows&&rows.length<section.minRows)errors.push({path:section.key,message:'Добавьте хотя бы одну оценку по реестру.'});
   for(let i=0;i<rows.length;i++)for(const f of section.fields){
    if(f.hidden || f.readOnly || !f.required)continue;
    if(!fieldComplete(f,rows[i]))errors.push({path:section.key+(section.collection?'.'+i:'')+'.'+f.key,message:'Заполните «'+f.label+'».'});
   }
  }
  if(!DECISIONS[values.conclusion.decision]) errors.push({path:'conclusion.decision',message:'Выберите решение по выводам.'});
- if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length){
+ if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length && !errors.some(e=>e.path==='registryAssessments')){
   const current=latest(item)?.formVersion===2,hasConclusion=[values.conclusion.textRu,values.conclusion.textKz].some(text=>String(text||'').trim());
   if(!current||!hasConclusion)errors.push(current?{path:'conclusion.text',message:'Заполните выводы и рекомендации по реестру или добавьте оценку по реестру.'}:{path:'registryAssessments',message:'Добавьте оценку по реестру или замечание к документам.'});
  }
@@ -316,7 +351,8 @@ export function createPacket(records,values,now=new Date().toISOString(),actor=H
  const item={id:'ЮЭ-'+now.slice(0,4)+'-'+String(n).padStart(4,'0'),name,nameKz:String(values.nameKz||'').trim(),bin,event:auditEvent,purpose:String(values.purpose||'').trim(),purposeKz:String(values.purposeKz||'').trim(),purposeDemo:false,level,assigned:'',head:actor,status:'new',received:now.slice(0,10),origin:'manual-demo',directions:[],iteration:1,auditor:'Аудитор · демо',auditGroup:[],programQuestions:[],violations:[],history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false,vga:{schemaVersion:2,revisions:[],archivedConclusions:[],declined:null}};
  Object.assign(item,{auditType,checkType,electronic:electronic===true||electronic==='true'});
  const specs=level===2?[['report','Аудиторский отчёт','АО','Основной документ'],['register','Реестр нарушений','РН','Приложение'],['proof','Аудиторские доказательства','АД','Подтверждающие материалы']]:[['conclusion','Аудиторское заключение','АЗ','Основной документ'],['instruction','Предписание на устранение нарушений','П','Итоговый документ']];
- item.documents=specs.map(([id,title,prefix,kind])=>({id,title,number:prefix+'-'+item.event,kind,version:1,date:item.received,history:[],content:'Демонстрационный документ ручного задания. Интеграция с ВГА не подключена.'}));
+ item.documents=specs.map(spec=>demoDocument(item,...spec));
+ ensureDemoApprovalOrder(item);
  auditPurpose(item);event(item,'Задание создано вручную · демо','Юридическая экспертиза '+level,actor,now);return item;
 }
 export function groupCases(records,actor){

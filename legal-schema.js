@@ -32,7 +32,10 @@ export const REGISTRY_FORMS = Object.fromEntries([2,3].map(level=>{
   {key:'object',label:'Наименование объекта государственного аудита',type:'bilingual',readOnly:true},
   {key:'purpose',label:'Цель (предмет) аудита',type:'bilingual',readOnly:true}
  ]};
- const registry={key:'registryAssessments',title:'Правовая оценка выявленных нарушений (по реестру)',collection:true,addLabel:'Добавить оценку',fields:structuredClone(REGISTRY_FIELDS)};
+ const registry={
+  key:'registryAssessments',title:'Правовая оценка выявленных нарушений (по реестру)',
+  collection:true,minRows:level===2?1:0,addLabel:'Добавить оценку',fields:structuredClone(REGISTRY_FIELDS)
+ };
  const conclusion=get('conclusion');conclusion.title='Выводы и рекомендации по реестру';conclusion.fields.find(f=>f.key==='text').label='Выводы и рекомендации по реестру';
  original.sections=[quality,get('experts'),context,{key:'violationsView',title:'Нарушения',fields:[],view:'violations'},registry,conclusion];
  return [level,{...original,version:2}];
