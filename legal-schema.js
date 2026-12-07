@@ -51,7 +51,18 @@ const previousFinalForm={...REGISTRY_FORMS[3],version:3,sections:[
  {key:'documents',title:'Документы на экспертизе',fields:[],view:'finalDecisionDocuments'},
  {key:'conclusion',title:FINAL_DECISION_FIELD.label,fields:[FINAL_DECISION_FIELD]}
 ]};
-export const DOCUMENT_DECISION_VERSION=4;
+export const DOCUMENT_DECISION_VERSION=5;
+const documentDecision={
+ ...FINAL_DECISION_FIELD,
+ options:['Без замечаний','С замечаниями'],
+ choices:[
+  {value:'Без замечаний',ru:'Без замечаний',kz:'Ескертусіз'},
+  {value:'С замечаниями',ru:'С замечаниями',kz:'Ескертулермен'}
+ ]
+};
+export const hasDocumentDecisions=version=>[4,DOCUMENT_DECISION_VERSION].includes(version?.formVersion);
+export const documentDecisionField=version=>version?.formVersion===DOCUMENT_DECISION_VERSION?documentDecision:FINAL_DECISION_FIELD;
+export const DOCUMENT_REMARK_FIELD={key:'text',label:'Замечания к документу',type:'bilingual',required:true,eitherLanguage:true};
 export const QUALITY_FORMS = {
  2:REGISTRY_FORMS[2],
  3:{...previousFinalForm,version:DOCUMENT_DECISION_VERSION,sections:[

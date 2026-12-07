@@ -68,11 +68,15 @@ function draft(level=2,source=packet(level)){
  return M.action(i,'save',STAFF[0],{values},T);
 }
 const exampleRemark={id:'r1',document:'Аудиторский отчёт',version:'1',remarkRu:'Замечание RU',remarkKz:'Ескерту KZ',recommendationRu:'Исправить',recommendationKz:'Түзету'};
+const documentRemark={textRu:'Уточнить срок исполнения предписания',textKz:'Нұсқаманы орындау мерзімін нақтылау'};
 function routed(level=2,remarks=false,source){
  let i=draft(level,source);
  if(remarks){
   const values=M.clone(M.latest(i).values);
-  if(level===3)values.documentDecisions[1]='С замечаниями';
+  if(level===3){
+   values.documentDecisions[1]='С замечаниями';
+   values.documentRemarks[1]=documentRemark;
+  }
   else{values.conclusion.decision='С замечаниями';values.remarks=[exampleRemark];}
   i=M.action(i,'save',STAFF[0],{values},T);
  }
@@ -111,9 +115,9 @@ test('ручные реквизиты ЭВГА учитывают год пер�
  assert.throws(()=>M.createPacket([],{...values,authorityCode:'301'},T),/пяти цифр/);
  assert.throws(()=>M.createPacket([],{...values,evgaCaseNumber:'А1234'},T),/ЭВГА цифрами/);
 });
-test('печатные формы RU и KZ содержат присвоенный номер ЮЗ',async()=>{
+test('печатные формы RU и KZ содержат номер ЮЗ и замечания по документам заключительного этапа',async()=>{
  for(const level of [2,3]){
-  const pending=routed(level);
+  const pending=routed(level,level===3);
   assert.ok(!printModel(pending,M.latest(pending)).blocks.some(block=>block.text?.includes('Регистрационный номер')));
   const approved=M.action(pending,'approve',M.HEAD,{},T);
   const version=M.latest(approved);
@@ -127,6 +131,11 @@ test('печатные формы RU и KZ содержат присвоенны
    if(level===3){
     assert.ok(xml.includes(language==='ru'?'Согласовано · демо':'Келісілді · демо'));
     assert.doesNotMatch(xml,/Подписано юристом|Заңгер қол қойды/);
+    const table=model.blocks.find(block=>block.type==='table');
+    const remark=language==='ru'?documentRemark.textRu:documentRemark.textKz;
+    assert.equal(table.rows[1][5],remark);assert.equal(table.rows[0][5],'—');
+    assert.ok(xml.includes(remark));
+    assert.ok(!xml.includes(language==='ru'?documentRemark.textKz:documentRemark.textRu));
    }
   }
  }
@@ -458,8 +467,8 @@ test('печатная таблица Word содержит выбранные �
  }
 });
 
-test('заключительный этап требует решение по каждому документу и ожидает исправления, если замечание есть хотя бы к одному',()=>{
- for(const decision of Object.keys(M.DECISIONS)){
+test('заключительный этап требует решения и замечания по документам и готовит согласованные результаты для ВГА',()=>{
+ for(const decision of ['Без замечаний','С замечаниями']){
   let i=M.action(packet(3),'assign',M.HEAD,{name:STAFF[0]},T);i=M.action(i,'create',STAFF[0],{},T);
   assert.equal(M.isFinalDecision(i),true);
   assert.deepEqual(M.errorsFor(i).map(e=>e.path),['documentDecisions.0','documentDecisions.1','documentDecisions.2']);
@@ -469,6 +478,12 @@ test('заключительный этап требует решение по �
   assert.throws(()=>M.action(i,'submit',STAFF[0],{},T),/Приказ об утверждении/);
   values.documentDecisions[2]=decision;
   i=M.action(i,'save',STAFF[0],{values},T);
+  if(decision==='С замечаниями'){
+   assert.deepEqual(M.errorsFor(i).map(e=>e.path),['documentRemarks.2.text']);
+   assert.throws(()=>M.action(i,'submit',STAFF[0],{},T),/Укажите замечания/);
+   values.documentRemarks[2]={textRu:'',textKz:'Бұйрықты нақтылау'};
+   i=M.action(i,'save',STAFF[0],{values},T);
+  }
   assert.deepEqual(M.errorsFor(i),[]);
   assert.equal(M.latest(i).values.conclusion.textRu,'');assert.equal(M.latest(i).values.conclusion.textKz,'');
   assert.deepEqual(M.latest(i).values.registryAssessments,[]);assert.deepEqual(M.latest(i).attachments,[]);
@@ -476,46 +491,57 @@ test('заключительный этап требует решение по �
   i=M.action(i,'submit',STAFF[0],{},T);
   assert.equal(M.latest(i).status,'На согласовании');assert.equal(M.latest(i).expertMark,null);
   assert.equal(M.step(i,3,M.HEAD).step,'Согласование решения');
+  assert.equal(M.vgaAgreementResult(i),null);
   i=M.action(i,'approve',M.HEAD,{},T);assert.equal(M.latest(i).status,'Активный');
   assert.equal(M.latest(i).route.status,'Согласовано');
   assert.equal(M.documentStatus(i),'Согласовано');
   assert.deepEqual(M.latest(i).values.documentDecisions,['Без замечаний','Без замечаний',decision]);
+  const result=M.vgaAgreementResult(i);
+  assert.equal(result.demo,true);assert.equal(result.reviewedBy,STAFF[0]);assert.equal(result.agreedBy,M.HEAD);
+  assert.equal(result.registrationNumber,M.latest(i).registrationNumber);
+  assert.equal(result.documents[2].id,'approval-order');assert.equal(result.documents[2].decision,decision);
+  assert.equal(result.documents[2].remarks.textKz,decision==='С замечаниями'?'Бұйрықты нақтылау':'');
   assert.equal(M.step(i,3,STAFF[0]).tone,decision==='Без замечаний'?'done':'waiting');
   if(decision!=='Без замечаний'){
    i=M.action(i,'source-correction',STAFF[0],{reason:'Доработаны итоговые документы'},T);
    assert.equal(M.step(i,3,STAFF[0]).tone,'done');assert.ok(M.receivedCorrections(i));
+   assert.deepEqual(M.vgaAgreementResult(M.migrateRecords([i])[0]),result);
   }
  }
- const i=draft(3);for(const value of ['', 'toString','Любое решение']){
+ const i=draft(3);for(const value of ['', 'toString','Любое решение','Не соответствуют']){
   const values=M.clone(M.latest(i).values);values.documentDecisions[0]=value;
   assert.equal(M.errorsFor(i,values).length,1);
  }
 });
 test('приказ добавляется к черновику с двумя документами и сохраняет выбор по исходным документам',()=>{
  const old=draft(3),v=M.latest(old);
+ v.formVersion=4;delete v.values.documentRemarks;
  old.documents.pop();v.sources.pop();v.values.documentDecisions=['С замечаниями','Без замечаний'];
  const migrated=M.migrateRecords([old])[0];
  assert.equal(old.documents.length,2);
  assert.deepEqual(migrated.documents.map(doc=>doc.id),['conclusion','instruction','approval-order']);
  assert.deepEqual(M.latest(migrated).values.documentDecisions,['С замечаниями','Без замечаний','']);
- assert.deepEqual(M.errorsFor(migrated).map(error=>error.path),['documentDecisions.2']);
+ assert.deepEqual(M.errorsFor(migrated).map(error=>error.path),['documentRemarks.0.text','documentDecisions.2']);
  assert.equal(M.sourceChanged(migrated),false);
  assert.deepEqual(M.migrateRecords([migrated])[0],migrated);
  const signed=legacySigned(old);
  assert.deepEqual(M.migrateRecords([signed])[0],signed);
  assert.equal(M.latest(signed).sources.length,2);
+ v.values.documentDecisions=['Не соответствуют','Без замечаний'];
+ assert.deepEqual(M.latest(M.migrateRecords([old])[0]).values.documentDecisions,['','Без замечаний','']);
 });
 test('черновик с общим решением требует выбора по документам, подписанные редакции сохраняют печатный вид',()=>{
  for(const formVersion of [2,3]){
   const old=draft(3),v=M.latest(old);v.formVersion=formVersion;
   old.documents.pop();v.sources.pop();
   delete v.values.documentDecisions;
+  delete v.values.documentRemarks;
   v.values.registryAssessments=[assessment('сохранённая')];
   v.values.conclusion={decision:'С замечаниями',textRu:'Прежний русский текст',textKz:'Бұрынғы қазақша мәтін'};
   const before=M.clone(old),next=M.migrateRecords([old])[0];
   assert.deepEqual(old,before);
   assert.equal(M.latest(next).formVersion,DOCUMENT_DECISION_VERSION);
-  assert.deepEqual(M.latest(next).values,{...v.values,documentDecisions:['','','']});
+  assert.deepEqual(M.latest(next).values,{...v.values,documentDecisions:['','',''],documentRemarks:Array.from({length:3},()=>({textRu:'',textKz:''}))});
   assert.deepEqual(M.migrateRecords([next])[0],next);
   const signed=legacySigned(old),snapshot=M.clone(signed),printed=printModel(signed,M.latest(signed),'kz');
   const restored=M.migrateRecords([signed])[0];
@@ -527,10 +553,12 @@ test('черновик с общим решением требует выбор�
   assert.deepEqual(revised.vga.revisions[0],snapshot.vga.revisions[0]);
  }
 });
-test('руководитель может согласовать или вернуть решение, а юрист дорабатывает и направляет его повторно',()=>{
+test('руководитель указывает документ при возврате, а повторное согласование сохраняет замечания к остальным документам',()=>{
  let i=draft(3);
  const file={name:'Замечания.docx',size:10,data:'data:application/octet-stream;base64,dGVzdA=='};
- const values=M.clone(M.latest(i).values);values.documentDecisions[1]='С замечаниями';
+ const values=M.clone(M.latest(i).values);
+ values.documentDecisions[1]='С замечаниями';values.documentRemarks[1]=documentRemark;
+ values.documentDecisions[2]='С замечаниями';values.documentRemarks[2]={textRu:'Уточнить дату приказа',textKz:''};
  i=M.action(i,'save',STAFF[0],{values},T);
  i=M.action(i,'attach',STAFF[0],{file},T);
  assert.throws(()=>M.action(i,'submit',STAFF[1],{},T),/назначенному юристу/);
@@ -540,20 +568,27 @@ test('руководитель может согласовать или верн
  assert.throws(()=>M.action(i,'approve',STAFF[0],{},T),/Согласование доступно руководителю/);
  assert.throws(()=>M.action(i,'reject',M.HEAD,{reason:'Причина'},T),/согласовать или вернуть/);
  assert.throws(()=>M.action(i,'return',M.HEAD,{},T),/причину/);
- const returned=M.action(i,'return',M.HEAD,{reason:'Уточнить решение'},T);
+ assert.throws(()=>M.action(i,'return',M.HEAD,{reason:'Уточнить решение'},T),/Укажите документ/);
+ const returned=M.action(i,'return',M.HEAD,{documentId:'instruction',reason:'Уточнить решение'},T);
  assert.equal(M.latest(returned).formVersion,DOCUMENT_DECISION_VERSION);assert.equal(M.latest(returned).status,'На доработке');
  assert.deepEqual(M.latest(returned).values.documentDecisions,values.documentDecisions);
+ assert.deepEqual(M.latest(returned).values.documentRemarks,values.documentRemarks);
  assert.deepEqual(M.latest(returned).attachments,[file]);assert.equal(M.latest(returned).expertMark,null);
- assert.equal(M.latest(returned).history[0].detail,'Уточнить решение');
+ assert.match(M.latest(returned).history[0].detail,/Предписание.*Уточнить решение/);
+ assert.deepEqual(M.latest(returned).returnedDocument,{
+  id:'instruction',title:M.latest(i).sources[1].title,number:M.latest(i).sources[1].number,reason:'Уточнить решение'
+ });
  assert.equal(M.step(returned,3,STAFF[0]).step,'Доработать решение');
  assert.equal(M.step(returned,3,STAFF[0]).mine,true);
  assert.throws(()=>M.action(returned,'save',STAFF[1],{values:M.latest(returned).values},T),/только для чтения/);
- const revised={...values,documentDecisions:['Без замечаний','Без замечаний','Без замечаний']};
+ const revised={...values,documentDecisions:['Без замечаний','Без замечаний','С замечаниями']};
  const saved=M.action(returned,'save',STAFF[0],{values:revised},T);
  const sent=M.action(saved,'submit',STAFF[0],{},T);
  const agreed=M.action(sent,'approve',M.HEAD,{},T),result=M.latest(agreed);
  assert.equal(result.expertMark,null);assert.equal(result.route.status,'Согласовано');
  assert.deepEqual(result.values.documentDecisions,revised.documentDecisions);
+ assert.deepEqual(M.vgaAgreementResult(agreed).documents[2].remarks,values.documentRemarks[2]);
+ assert.deepEqual(M.vgaAgreementResult(agreed).documents[1].remarks,{textRu:'',textKz:''});
  assert.equal(result.number,2);
 });
 test('решение из прежнего маршрута остаётся доступно для согласования',()=>{
@@ -572,16 +607,18 @@ test('новая редакция сохраняет решение по неи�
  i.documents.reverse();
  i.documents.at(-1).version++;
  assert.throws(()=>M.action(i,'approve',M.HEAD,{},T),/Комплект изменился/);
- const returned=M.action(i,'return',M.HEAD,{reason:'Проверить новую версию заключения'},T);
+ const returned=M.action(i,'return',M.HEAD,{documentId:'conclusion',reason:'Проверить новую версию заключения'},T);
  assert.deepEqual(M.latest(returned).values.documentDecisions,['Без замечаний','С замечаниями','']);
  const next=M.action(i,'recall',STAFF[0],{reason:'Получена новая версия заключения'},T);
  assert.deepEqual(M.latest(next).sources.map(doc=>doc.id),['approval-order','instruction','conclusion']);
  assert.deepEqual(M.latest(next).values.documentDecisions,['Без замечаний','С замечаниями','']);
+ assert.deepEqual(M.latest(next).values.documentRemarks[1],documentRemark);
  assert.deepEqual(next.vga.revisions[0].values.documentDecisions,v.values.documentDecisions);
  assert.deepEqual(M.errorsFor(next).map(error=>error.path),['documentDecisions.2']);
 });
-test('печатное решение RU/KZ выводит выбор рядом с каждым документом из проверенной редакции',async()=>{
+test('печатное решение прежней редакции RU/KZ сохраняет исходные результаты',async()=>{
  const i=draft(3),v=M.latest(i);i.nameKz='Демонстрациялық аудит объектісі';v.values.context.objectKz=i.nameKz;
+ v.formVersion=4;delete v.values.documentRemarks;
  v.values.documentDecisions=['С замечаниями','Не соответствуют','Без замечаний'];
  v.values.conclusion.decision='Без замечаний';v.values.conclusion.textRu='Скрытый прежний текст RU';v.values.conclusion.textKz='Жасырын бұрынғы мәтін KZ';
  v.values.registryAssessments=[assessment('скрытая')];v.attachments=[{name:'Ескертулер.docx',size:10,data:'data:text/plain;base64,dGVzdA=='}];

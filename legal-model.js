@@ -1,6 +1,6 @@
 import { STAFF, expertiseDocuments } from './core.js?v=no-final-summary-1';
-import { DOCUMENT_DECISION_VERSION, QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment } from './legal-schema.js?v=approval-order-1';
-export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment };
+import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=document-agreement-1';
+export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD];
 export const ACTORS = [...HEADS.map(name => ({ name, role: 'Руководитель юридической экспертизы' })), ...STAFF.map(name => ({ name, role: 'Юрист' }))];
@@ -26,20 +26,47 @@ export function documentStatus(item,version=latest(item)){
  }
  return version?.status;
 }
-export const hasDocumentDecisions = version => version?.formVersion===DOCUMENT_DECISION_VERSION;
 export const isFinalDecision = (item,version=latest(item)) => item?.level===3&&(!version||version.formVersion===3||hasDocumentDecisions(version));
 export const isHead = (_records, actor) => HEADS.includes(actor);
 export const canView = (records, item, actor) => Boolean(item && actor && (isHead(records, actor) || item.assigned === actor));
 export const visible = (records, actor) => records.filter(item => canView(records,item,actor));
-export function documentDecision(values,index){
+export function documentDecision(values,index,version){
  const value=values.documentDecisions?.[index];
- return typeof value==='string'&&Object.hasOwn(DECISIONS,value)?value:'';
+ return documentDecisionField(version).options.includes(value)?value:'';
+}
+export function documentRemark(values,index){
+ const remark=values.documentRemarks?.[index];
+ return {textRu:String(remark?.textRu??'').trim(),textKz:String(remark?.textKz??'').trim()};
+}
+function reviewValues(version,values=version.values){
+ const documentDecisions=version.sources.map((_,index)=>documentDecision(values,index,version));
+ if(version.formVersion!==DOCUMENT_DECISION_VERSION)return {documentDecisions};
+ const documentRemarks=documentDecisions.map((decision,index)=>documentRemark(decision==='С замечаниями'?values:{},index));
+ return {documentDecisions,documentRemarks};
 }
 export function hasDocumentRemarks(version,values=version.values){
  return version.sources.some((_,index)=>{
-  const decision=documentDecision(values,index);
+  const decision=documentDecision(values,index,version);
   return decision&&decision!=='Без замечаний';
  });
+}
+export function vgaAgreementResult(item,version=latest(item)){
+ if(item?.level!==3||version?.formVersion!==DOCUMENT_DECISION_VERSION||version.status!=='Активный'||version.route?.status!=='Согласовано')return null;
+ return {
+  demo:true,
+  auditEventNumber:item.event,
+  evgaCaseNumber:auditRegistration(item).evgaCaseNumber,
+  registrationNumber:version.registrationNumber,
+  revision:version.number,
+  reviewedBy:version.route.expert,
+  agreedBy:version.headMark.by,
+  agreedAt:version.headMark.at,
+  documents:version.sources.map((doc,index)=>({
+   id:doc.id,title:doc.title,number:doc.number,version:doc.version,
+   decision:documentDecision(version.values,index,version),
+   remarks:documentRemark(version.values,index)
+  }))
+ };
 }
 export function hasRemarks(item){
  const version=latest(item);
@@ -133,9 +160,10 @@ function upgradeForms(item){
   const order=ensureDemoApprovalOrder(item);
   if(order&&current&&!current.sources.some(isApprovalOrder)){
    current.sources.push(clone(order));
-   if(hasDocumentDecisions(current)){
-    current.values.documentDecisions=current.sources.map((_,index)=>documentDecision(current.values,index));
-   }
+  }
+  if(current&&item.level===3&&hasDocumentDecisions(current)){
+   current.formVersion=DOCUMENT_DECISION_VERSION;
+   Object.assign(current.values,reviewValues(current));
   }
  }
  if(current&&([...DRAFTS,'Подписан'].includes(current.status)||isInReview(current))){
@@ -155,7 +183,7 @@ function upgradeForms(item){
   }else if(![2,3].includes(v.formVersion))v.formVersion=1;
   if(item.level===3&&unsignedDraft){
    v.formVersion=DOCUMENT_DECISION_VERSION;
-   v.values.documentDecisions=v.sources.map(()=>'');
+   Object.assign(v.values,reviewValues(v,{}));
   }
  }
  item.vga.schemaVersion=2;
@@ -169,14 +197,13 @@ function revision(item,values,actor,now,status='Открыто'){
  if(DRAFTS.includes(status))ensureDemoApprovalOrder(item);
  const previous=latest(item),sources=clone(item.documents),nextValues=registryValues(auditPurpose(item),values);
  if(item.level===3){
-  // Decisions belong to the reviewed versions, even if the packet is reordered.
-  const reviewed=new Map();
-  if(hasDocumentDecisions(previous)){
-   previous.sources.forEach((doc,index)=>{
-    reviewed.set(JSON.stringify(documentRevision(doc)),documentDecision(values,index));
-   });
-  }
-  nextValues.documentDecisions=sources.map(doc=>reviewed.get(JSON.stringify(documentRevision(doc)))||'');
+  // Retain the decision and remarks only for the same source revision.
+  const reviewed=new Map(hasDocumentDecisions(previous)?previous.sources.map((doc,index)=>[JSON.stringify(documentRevision(doc)),index]):[]);
+  const indices=sources.map(doc=>reviewed.get(JSON.stringify(documentRevision(doc))));
+  Object.assign(nextValues,reviewValues({sources,formVersion:DOCUMENT_DECISION_VERSION},{
+   documentDecisions:indices.map(index=>documentDecision(values,index)),
+   documentRemarks:indices.map(index=>documentRemark(values,index))
+  }));
  }
  return {
   number:(previous?.number||0)+1,status,formVersion:item.level===3?DOCUMENT_DECISION_VERSION:2,
@@ -232,10 +259,14 @@ export function errorsFor(item,values=latest(item)?.values) {
  const version=latest(item);
  if(hasDocumentDecisions(version)){
   if(!version.sources.length)return [{path:'documentDecisions',message:'Дождитесь поступления документов на экспертизу.'}];
-  return version.sources.flatMap((doc,index)=>documentDecision(values,index)?[]:[{
-   path:'documentDecisions.'+index,
-   message:'Выберите решение по документу «'+doc.title+'»'+(doc.number?' № '+doc.number:'')+'.'
-  }]);
+  return version.sources.flatMap((doc,index)=>{
+   const decision=documentDecision(values,index,version),description='по документу «'+doc.title+'»'+(doc.number?' № '+doc.number:'')+'.';
+   if(!decision)return [{path:'documentDecisions.'+index,message:'Выберите решение '+description}];
+   if(version.formVersion===DOCUMENT_DECISION_VERSION&&decision==='С замечаниями'&&!fieldComplete(DOCUMENT_REMARK_FIELD,documentRemark(values,index))){
+    return [{path:'documentRemarks.'+index+'.text',message:'Укажите замечания '+description}];
+   }
+   return [];
+  });
  }
  if(isFinalDecision(item))return Object.hasOwn(DECISIONS,values.conclusion?.decision)?[]:[{path:'conclusion.decision',message:'Выберите решение по результатам экспертизы.'}];
  const errors=[];
@@ -328,7 +359,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
  }else if(kind==='save'){
   assert(editable(item,actor),'Эта редакция доступна только для чтения.');
   if(hasDocumentDecisions(v)){
-   v.values.documentDecisions=v.sources.map((_,index)=>documentDecision(data.values,index));
+   Object.assign(v.values,reviewValues(v,data.values));
   }else{
    const values=alignValues(data.values);values.quality.level=String(item.level);
    if([2,3].includes(v.formVersion)){values.context=clone(v.values.context);values.registryAssessments ||= [];}
@@ -358,18 +389,32 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
   if(!finalStage||kind!=='return')currentSources(item);
   if(kind==='approve'){
    if(!finalStage)assert(v.expertMark,'В этой редакции отсутствует демонстрационная подпись юриста.');
+   if(finalStage&&v.formVersion===DOCUMENT_DECISION_VERSION)requireComplete(item);
    v.registrationNumber ||= nextRegistrationNumber(item,data.records||[],now);
    v.status='Активный';v.headMark={by:actor,at:now,mode:'demo'};v.route.status=finalStage?'Согласовано':'Утверждено';
    const result=hasDocumentDecisions(v)
-    ? v.sources.map((doc,index)=>doc.title+' — '+DECISIONS[documentDecision(v.values,index)]).join('\n')
+    ? v.sources.map((doc,index)=>doc.title+' — '+choiceLabel(documentDecisionField(v),documentDecision(v.values,index,v))).join('\n')
     : DECISIONS[v.values.conclusion.decision];
    event(item,finalStage?DECISION_AGREED_EVENT:'Заключение утверждено · демо',result,actor,now);
   }
   else{
    assert(data.reason?.trim(),'Укажите причину решения.');
+   let returnedDocument=null,detail=data.reason;
+   if(finalStage){
+    const doc=v.sources.find(doc=>String(doc.id)===String(data.documentId));
+    assert(doc,'Укажите документ, который нужно вернуть на доработку.');
+    returnedDocument={id:doc.id,title:doc.title,number:doc.number,reason:data.reason.trim()};
+    detail=doc.title+(doc.number?' № '+doc.number:'')+' — '+returnedDocument.reason;
+   }
    v.status=kind==='return'?'Возвращен на доработку':'Отклонен';if(v.route)v.route.status=v.status;
-   event(item,v.status,data.reason,actor,now);
-   if(kind==='return'){const old=v;v=refreshed(item,item.assigned,now,old.values,'На доработке');v.attachments=clone(old.attachments);event(item,'Создана редакция на доработку',data.reason,actor,now);}
+   event(item,v.status,detail,actor,now);
+   if(kind==='return'){
+    const old=v;
+    v=refreshed(item,item.assigned,now,old.values,'На доработке');
+    v.attachments=clone(old.attachments);
+    if(returnedDocument)v.returnedDocument=returnedDocument;
+    event(item,'Создана редакция на доработку',detail,actor,now);
+   }
   }
  }else if(['revise','renew','recall'].includes(kind)){
   expert(item,actor);assert(v&&!item.vga.declined,'Заключение не создано.');

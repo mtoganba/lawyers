@@ -1,4 +1,5 @@
-import { CATEGORIES, DOCUMENT_DECISION_VERSION, FINAL_DECISION_FIELD, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=approval-order-1';
+import { CATEGORIES, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=document-agreement-1';
+import { documentRemark } from './legal-model.js?v=document-agreement-1';
 import { printModel as vgaPrintModel } from './legal-print-vga.js?v=final-agreement-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
@@ -13,8 +14,8 @@ function finalDecisionModel(item,version,language){
  const kz=language==='kz',text=(ru,kk)=>kz?kk:ru,empty=text('Не выбрано','Таңдалмаған'),blocks=[];
  const title=text('Решение по результатам юридической экспертизы заключительного этапа','Қорытынды кезеңдегі заң сараптамасының нәтижелері бойынша шешім');
  const p=(content,extra={})=>blocks.push({type:'paragraph',text:String(content??''),...extra});
- const decision=value=>choiceLabel(FINAL_DECISION_FIELD,value,language)||empty;
- const byDocument=version.formVersion===DOCUMENT_DECISION_VERSION;
+ const decision=value=>choiceLabel(documentDecisionField(version),value,language)||empty;
+ const byDocument=hasDocumentDecisions(version),withRemarks=version.formVersion===DOCUMENT_DECISION_VERSION;
  const completed=version.status==='Активный',agreed=version.route?.status==='Согласовано';
  const confirmation=agreed?text('Согласовано · демо','Келісілді · демо'):text('Утверждено · демо','Бекітілді · демо');
  const documentNames={
@@ -33,13 +34,20 @@ function finalDecisionModel(item,version,language){
  blocks.push({type:'heading',text:text('Рассмотренные документы','Қаралған құжаттар')});
  const columns=kz?['№','Құжаттың атауы','Нөмірі','Күні']:['№','Наименование документа','Номер','Дата'];
  if(byDocument)columns.push(text('Решение','Шешім'));
+ if(withRemarks)columns.push(text('Замечания','Ескертулер'));
  const rows=version.sources.map((doc,index)=>{
   const name=kz?doc.titleKz||documentNames[doc.title]||doc.title:doc.title;
   const row=[String(index+1),name,doc.number||'—',fmt(doc.date)];
-  if(byDocument)row.push(decision(version.values.documentDecisions?.[index]));
+  const choice=version.values.documentDecisions?.[index];
+  if(byDocument)row.push(decision(choice));
+  if(withRemarks){
+   const remark=choice==='С замечаниями'?documentRemark(version.values,index):null;
+   row.push(remark?.[kz?'textKz':'textRu']||'—');
+  }
   return row;
  });
- blocks.push({type:'table',columns,widths:byDocument?[450,3200,2050,1238,2700]:[500,4300,2900,1938],rows});
+ const widths=withRemarks?[400,2420,1630,1100,1350,2738]:byDocument?[450,3200,2050,1238,2700]:[500,4300,2900,1938];
+ blocks.push({type:'table',columns,widths,rows});
  if(!byDocument){
   blocks.push({type:'heading',text:text('Решение по результатам экспертизы','Сараптама нәтижелері бойынша шешім')});
   p(decision(version.values.conclusion.decision),{align:'center',bold:true,size:14});
@@ -56,7 +64,7 @@ function finalDecisionModel(item,version,language){
  return {id:item.id,level:3,language,title,draft:!completed,decisionTemplate:true,page:{width:11906,height:16838,contentWidth:9638,margin:{top:1134,bottom:1134,left:1134,right:1134}},blocks};
 }
 function buildPrintModel(item,version,language){
- if(item.level===3&&[3,DOCUMENT_DECISION_VERSION].includes(version.formVersion))return finalDecisionModel(item,version,language);
+ if(item.level===3&&(version.formVersion===3||hasDocumentDecisions(version)))return finalDecisionModel(item,version,language);
  if(version.formVersion!==2)return vgaPrintModel(item,version,language);
  const kz=language==='kz',empty=kz?'Толтырылмаған':'Не заполнено',v=version.values,blocks=[];
  const text=(ru,kzText)=>kz?kzText:ru;
