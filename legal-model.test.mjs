@@ -55,8 +55,8 @@ test('создание доступно руководителю, дубли э�
  assert.deepEqual(Object.keys(M.groupCases([i,next],M.HEAD)[0].stages),['2','3']);
 });
 const assessment = (id='a') => ({id,descriptionRu:'Описание '+id,descriptionKz:'Сипаттама '+id,category:'spending',qualification:'correct',kind:'financial',legislation:'correct',evidence:'complete',administrative:''});
-function draft(level=2){
- let i=M.action(packet(level),'assign',M.HEAD,{name:STAFF[0]},T);
+function draft(level=2,source=packet(level)){
+ let i=M.action(source,'assign',M.HEAD,{name:STAFF[0]},T);
  i=M.action(i,'create',STAFF[0],{},T);
  const values=M.clone(M.latest(i).values);
  if(level===3)values.documentDecisions=M.latest(i).sources.map(()=>'Без замечаний');
@@ -68,8 +68,8 @@ function draft(level=2){
  return M.action(i,'save',STAFF[0],{values},T);
 }
 const exampleRemark={id:'r1',document:'Аудиторский отчёт',version:'1',remarkRu:'Замечание RU',remarkKz:'Ескерту KZ',recommendationRu:'Исправить',recommendationKz:'Түзету'};
-function routed(level=2,remarks=false){
- let i=draft(level);
+function routed(level=2,remarks=false,source){
+ let i=draft(level,source);
  if(remarks){
   const values=M.clone(M.latest(i).values);
   if(level===3)values.documentDecisions[1]='С замечаниями';
@@ -79,6 +79,47 @@ function routed(level=2,remarks=false){
  i=M.action(i,'sign',STAFF[0],{},T);
  return M.action(i,'submit',STAFF[0],{},T);
 }
+test('утверждение присваивает сквозные номера ЮЗ обоим этапам по реквизитам дела ЭВГА',()=>{
+ const values={name:'Тестовый объект',bin:'000000001008',event:'30101-26-24885-ТА'};
+ const pending=routed(2,false,M.createPacket([],{...values,level:2},T));
+ assert.equal(M.latest(pending).registrationNumber,undefined);
+ const returned=M.action(pending,'return',M.HEAD,{reason:'Уточнить данные'},T);
+ assert.equal(M.latest(returned).registrationNumber,undefined);
+
+ const primary=M.action(pending,'approve',M.HEAD,{},T);
+ const saved=M.migrateRecords(JSON.parse(JSON.stringify([primary])))[0];
+ assert.equal(M.latest(saved).registrationNumber,'ЮЗ-30101-26-000001/24885');
+ const finalStage=routed(3,false,M.createPacket([saved],{...values,level:3},T));
+ const final=M.action(finalStage,'approve',M.HEAD,{records:[saved,finalStage]},T);
+ assert.equal(M.latest(final).registrationNumber,'ЮЗ-30101-26-000002/24885');
+ assert.throws(()=>M.action(final,'approve',M.HEAD,{records:[saved,final]},T),/Утверждение доступно/);
+});
+test('ручные реквизиты ЭВГА учитывают год перечня, а текущий год определяется по времени Казахстана',()=>{
+ const values={name:'Тестовый объект',bin:'000000001008',event:'РУЧ-2026-1',level:3,authorityCode:'30102',evgaCaseNumber:'38'};
+ const planned=routed(3,false,M.createPacket([],{...values,registrationYear:'2027'},T));
+ const first=M.action(planned,'approve',M.HEAD,{},T);
+ assert.equal(M.latest(first).registrationNumber,'ЮЗ-30102-27-000001/00038');
+ const another=routed(3,false,M.createPacket([first],{...values,event:'РУЧ-2026-2'},T));
+ const second=M.action(another,'approve',M.HEAD,{records:[first]},'2026-12-31T20:00:00.000Z');
+ assert.equal(M.latest(second).registrationNumber,'ЮЗ-30102-27-000002/00038');
+ assert.throws(()=>M.createPacket([],{...values,authorityCode:'301'},T),/пяти цифр/);
+ assert.throws(()=>M.createPacket([],{...values,evgaCaseNumber:'А1234'},T),/ЭВГА цифрами/);
+});
+test('печатные формы RU и KZ содержат присвоенный номер ЮЗ',async()=>{
+ for(const level of [2,3]){
+  const pending=routed(level);
+  assert.ok(!printModel(pending,M.latest(pending)).blocks.some(block=>block.text?.includes('Регистрационный номер')));
+  const approved=M.action(pending,'approve',M.HEAD,{},T);
+  const version=M.latest(approved);
+  for(const [language,label] of [['ru','Регистрационный номер'],['kz','Тіркеу нөмірі']]){
+   const model=printModel(approved,version,language);
+   const number=label+' '+version.registrationNumber;
+   assert.ok(model.blocks.some(block=>block.text===number));
+   const word=await conclusionWord(model);
+   assert.ok(wordXml(await word.arrayBuffer()).includes(number));
+  }
+ }
+});
 test('основной этап содержит оценку по реестру, на заключительном этапе решения заполняются по документам',()=>{
  assert.deepEqual(Object.keys(M.QUALITY_FORMS),['2','3']);
  assert.throws(()=>packet(1),/только/);

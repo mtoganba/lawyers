@@ -251,6 +251,33 @@ export function errorsFor(item,values=latest(item)?.values) {
  return errors;
 }
 function assert(ok,message){if(!ok)throw Error(message);}
+
+const legalRegistrationPattern=/^ЮЗ-\d{5}-(\d{2})-(\d{6})\/\d+$/;
+const localYear=new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Oral'});
+
+function auditRegistration(item){
+ const auditNumber=/^(\d{5})-\d{2}-(\d+)(?:-[А-ЯA-Z]{2})?$/.exec(item.event);
+ return {
+  authorityCode:item.authorityCode||auditNumber?.[1]||'30101',
+  evgaCaseNumber:item.evgaCaseNumber||auditNumber?.[2]||item.id.match(/\d+$/)?.[0]||'1'
+ };
+}
+
+function nextRegistrationNumber(item,records,now){
+ const {authorityCode,evgaCaseNumber}=auditRegistration(item);
+ const year=String(item.registrationYear||localYear.format(new Date(now))).slice(-2);
+ let last=0;
+ for(const record of [item,...records]){
+  const {revisions=[],archivedConclusions=[]}=record.vga||{};
+  for(const version of [...revisions,...archivedConclusions.flatMap(entry=>entry.revisions||[])]){
+   const match=legalRegistrationPattern.exec(version.registrationNumber);
+   if(match?.[1]===year)last=Math.max(last,Number(match[2]));
+  }
+ }
+ assert(last<999999,'Годовая последовательность регистрационных номеров ЮЗ исчерпана.');
+ const serial=String(last+1).padStart(6,'0');
+ return `ЮЗ-${authorityCode}-${year}-${serial}/${evgaCaseNumber.padStart(5,'0')}`;
+}
 function refreshed(item,actor,now,values,status='Открыто'){
  const v=revision(item,values,actor,now,status);item.vga.revisions.push(v);return v;
 }
@@ -306,6 +333,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
   assert(head&&v?.status==='На утверждении','Утверждение доступно руководителю, которому направлен документ.');currentSources(item);
   if(kind==='approve'){
    assert(v.expertMark,'В этой редакции отсутствует демонстрационная подпись юриста.');
+   v.registrationNumber ||= nextRegistrationNumber(item,data.records||[],now);
    v.status='Активный';v.headMark={by:actor,at:now,mode:'demo'};v.route.status='Утверждено';
    const result=hasDocumentDecisions(v)
     ? v.sources.map((doc,index)=>doc.title+' — '+DECISIONS[documentDecision(v.values,index)]).join('\n')
@@ -347,9 +375,18 @@ export function createPacket(records,values,now=new Date().toISOString(),actor=H
  const auditType=String(values.auditType||AUDIT_TYPES[0]).trim(),checkType=String(values.checkType||CHECK_TYPES[0]).trim(),electronic=values.electronic??false;
  assert(AUDIT_TYPES.includes(auditType)&&CHECK_TYPES.includes(checkType),'Выберите тип аудита и тип проверки из списка.');
  assert([true,false,'true','false'].includes(electronic),'Выберите электронный или традиционный аудит.');
+ const authorityCode=String(values.authorityCode||'').trim(),evgaCaseNumber=String(values.evgaCaseNumber||'').trim(),registrationYear=String(values.registrationYear||'').trim();
+ assert(!authorityCode||/^\d{5}$/.test(authorityCode),'Укажите код органа СУР/ФК из пяти цифр.');
+ assert(!evgaCaseNumber||/^\d+$/.test(evgaCaseNumber),'Укажите порядковый номер дела ЭВГА цифрами.');
+ assert(!registrationYear||/^[1-9]\d{3}$/.test(registrationYear),'Укажите год по утверждённому перечню четырьмя цифрами.');
  const n=Math.max(12,...records.map(x=>Number(x.id.split('-').at(-1))||0))+1;
  const item={id:'ЮЭ-'+now.slice(0,4)+'-'+String(n).padStart(4,'0'),name,nameKz:String(values.nameKz||'').trim(),bin,event:auditEvent,purpose:String(values.purpose||'').trim(),purposeKz:String(values.purposeKz||'').trim(),purposeDemo:false,level,assigned:'',head:actor,status:'new',received:now.slice(0,10),origin:'manual-demo',directions:[],iteration:1,auditor:'Аудитор · демо',auditGroup:[],programQuestions:[],violations:[],history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false,vga:{schemaVersion:2,revisions:[],archivedConclusions:[],declined:null}};
  Object.assign(item,{auditType,checkType,electronic:electronic===true||electronic==='true'});
+ const linkedCase=records.find(record=>record.bin===bin&&record.event.trim()===auditEvent);
+ const registration=auditRegistration(linkedCase||item);
+ item.authorityCode=authorityCode||registration.authorityCode;
+ item.evgaCaseNumber=evgaCaseNumber||registration.evgaCaseNumber;
+ item.registrationYear=registrationYear||linkedCase?.registrationYear||'';
  const specs=level===2?[['report','Аудиторский отчёт','АО','Основной документ'],['register','Реестр нарушений','РН','Приложение'],['proof','Аудиторские доказательства','АД','Подтверждающие материалы']]:[['conclusion','Аудиторское заключение','АЗ','Основной документ'],['instruction','Предписание на устранение нарушений','П','Итоговый документ']];
  item.documents=specs.map(spec=>demoDocument(item,...spec));
  ensureDemoApprovalOrder(item);

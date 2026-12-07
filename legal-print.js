@@ -53,7 +53,7 @@ function finalDecisionModel(item,version,language){
  p(text('Демонстрационный документ. Реальная ЭЦП не применяется.','Демонстрациялық құжат. Нақты ЭЦҚ қолданылмайды.'),{size:10});
  return {id:item.id,level:3,language,title,draft:version.status!=='Активный',decisionTemplate:true,page:{width:11906,height:16838,contentWidth:9638,margin:{top:1134,bottom:1134,left:1134,right:1134}},blocks};
 }
-export function printModel(item,version,language='ru'){
+function buildPrintModel(item,version,language){
  if(item.level===3&&[3,DOCUMENT_DECISION_VERSION].includes(version.formVersion))return finalDecisionModel(item,version,language);
  if(version.formVersion!==2)return vgaPrintModel(item,version,language);
  const kz=language==='kz',empty=kz?'Толтырылмаған':'Не заполнено',v=version.values,blocks=[];
@@ -101,4 +101,16 @@ export function printModel(item,version,language='ru'){
  p(text('Юрист: ','Заңгер: ')+(version.owner||item.assigned)+'; '+text('дата начала экспертизы: ','сараптаманың басталған күні: ')+fmt(v.quality.date),{size:9});
  p((version.status==='Активный'?text('Сохранённая редакция. ','Сақталған нұсқа. '):text('Проект. ','Жоба. '))+text('Демонстрационный документ. Реальная ЭЦП не применяется.','Демонстрациялық құжат. Нақты ЭЦҚ қолданылмайды.'),{size:9});
  return {id:item.id,level:item.level,language,title:text('Юридическое заключение','Заң сараптамасының қорытындысы'),draft:version.status!=='Активный',registryTemplate:true,page:{width:16838,height:11906,contentWidth:14570,margin:{top:567,bottom:567,left:1134,right:1134}},printStyle:{bodySize:20,titleSize:24,tableSize:20},blocks};
+}
+
+export function printModel(item,version,language='ru'){
+ const model=buildPrintModel(item,version,language);
+ if(version.registrationNumber){
+  const titleIndex=model.blocks.findIndex(block=>block.style==='Title');
+  const label=language==='kz'?'Тіркеу нөмірі':'Регистрационный номер';
+  model.blocks.splice(titleIndex+1,0,{
+   type:'paragraph',text:label+' '+version.registrationNumber,align:'center',bold:true,size:11
+  });
+ }
+ return model;
 }
