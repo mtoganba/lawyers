@@ -1,5 +1,5 @@
 import { CATEGORIES, DOCUMENT_DECISION_VERSION, FINAL_DECISION_FIELD, REGISTRY_FIELDS, choiceLabel } from './legal-schema.js?v=approval-order-1';
-import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-form-1';
+import { printModel as vgaPrintModel } from './legal-print-vga.js?v=final-agreement-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
 
@@ -15,12 +15,14 @@ function finalDecisionModel(item,version,language){
  const p=(content,extra={})=>blocks.push({type:'paragraph',text:String(content??''),...extra});
  const decision=value=>choiceLabel(FINAL_DECISION_FIELD,value,language)||empty;
  const byDocument=version.formVersion===DOCUMENT_DECISION_VERSION;
+ const completed=version.status==='Активный',agreed=version.route?.status==='Согласовано';
+ const confirmation=agreed?text('Согласовано · демо','Келісілді · демо'):text('Утверждено · демо','Бекітілді · демо');
  const documentNames={
   'Аудиторское заключение':'Аудиторлық қорытынды',
   'Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама',
   'Приказ об утверждении аудиторского заключения':'Аудиторлық қорытындыны бекіту туралы бұйрық'
  };
- p(version.status==='Активный'?text('Утверждено · демо','Бекітілді · демо'):text('Проект · демо','Жоба · демо'),{align:'right',size:10});
+ p(completed?confirmation:text('Проект · демо','Жоба · демо'),{align:'right',size:10});
  p(title,{style:'Title',align:'center',bold:true,size:14});
  p(text('Юридическая экспертиза 3 · дело № ','Заң сараптамасы 3 · іс № ')+item.id,{align:'center',size:11});
  const context=version.values.context||{};
@@ -47,11 +49,11 @@ function finalDecisionModel(item,version,language){
   version.attachments.forEach((file,index)=>p(String(index+1)+'. '+file.name,{size:11}));
  }
  p(text('Юрист: ','Заңгер: ')+(version.owner||item.assigned));
- if(version.expertMark)p(text('Подписано юристом · демо: ','Заңгер қол қойды · демо: ')+fmt(version.expertMark.at),{size:10});
+ if(completed&&!agreed&&version.expertMark)p(text('Подписано юристом · демо: ','Заңгер қол қойды · демо: ')+fmt(version.expertMark.at),{size:10});
  p(text('Руководитель юридической экспертизы: ','Заң сараптамасының басшысы: ')+(version.headMark?.by||version.route?.head||version.head||item.head||'—'));
- if(version.headMark)p(text('Утверждено · демо: ','Бекітілді · демо: ')+fmt(version.headMark.at),{size:10});
+ if(version.headMark)p(confirmation+': '+fmt(version.headMark.at),{size:10});
  p(text('Демонстрационный документ. Реальная ЭЦП не применяется.','Демонстрациялық құжат. Нақты ЭЦҚ қолданылмайды.'),{size:10});
- return {id:item.id,level:3,language,title,draft:version.status!=='Активный',decisionTemplate:true,page:{width:11906,height:16838,contentWidth:9638,margin:{top:1134,bottom:1134,left:1134,right:1134}},blocks};
+ return {id:item.id,level:3,language,title,draft:!completed,decisionTemplate:true,page:{width:11906,height:16838,contentWidth:9638,margin:{top:1134,bottom:1134,left:1134,right:1134}},blocks};
 }
 function buildPrintModel(item,version,language){
  if(item.level===3&&[3,DOCUMENT_DECISION_VERSION].includes(version.formVersion))return finalDecisionModel(item,version,language);

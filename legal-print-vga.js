@@ -19,7 +19,10 @@ export function printModel(item,version,language='ru'){
  const h=text=>blocks.push({type:'heading',text});
  const table=(columns,rows,widths)=>blocks.push({type:'table',columns,rows:rows.map(r=>r.map(x=>String(x??''))),widths});
  p(version.status==='Активный'?(kz?'Сақталған нәтиже · демонстрация':'Сохранённый результат · демонстрация'):(kz?'Жоба · демонстрация':'Проект · демонстрация'),{align:'right',size:11});
- p(kz?'Бекітемін (демонстрация)':'Утверждаю (демонстрация)',{align:'right',bold:true});
+ const approvalLabel=version.route?.status==='Согласовано'
+  ? (kz?'Келісілді (демонстрация)':'Согласовано (демонстрация)')
+  : (kz?'Бекітемін (демонстрация)':'Утверждаю (демонстрация)');
+ p(approvalLabel,{align:'right',bold:true});
  p(version.headMark?.by||version.route?.head||version.head||headOf(item),{align:'right'});p(version.headMark?fmt(version.headMark.at):'«___» __________ 20___',{align:'right'});
  p(kz?'Заң сараптамасының қорытындысы':'Юридическое заключение',{style:'Title',align:'center'});
  p((kz?'Заң сараптамасы ':'Юридическая экспертиза ')+item.level+' · '+item.id,{align:'center',bold:true});
