@@ -116,7 +116,7 @@ test('Word, предпросмотр и имена файлов на обоих 
   approved.id='ЮЭ-2026-0013';
   const version=M.latest(approved),registration=version.registrationNumber;
   for(const language of ['ru','kz']){
-   const model=printModel(approved,version,language);
+   const model=printModel({...approved,caseLanguage:language},version);
    assert.equal(model.id,'ЮЭ-13');
    assert.ok(conclusionFilename(model).includes('ЮЭ-13'));
    for(const text of [conclusionPreviewHtml(model,100),wordXml(await (await conclusionWord(model)).arrayBuffer())]){
@@ -162,7 +162,7 @@ test('печатные формы RU и KZ содержат номер ЮЗ и �
   const approved=M.action(pending,'approve',M.HEAD,{},T);
   const version=M.latest(approved);
   for(const [language,label] of [['ru','Регистрационный номер'],['kz','Тіркеу нөмірі']]){
-   const model=printModel(approved,version,language);
+   const model=printModel({...approved,caseLanguage:language},version);
    const number=label+' '+version.registrationNumber;
    assert.ok(model.blocks.some(block=>block.text===number));
    const word=await conclusionWord(model);
@@ -260,13 +260,14 @@ test('выбранные признаки демонстрационного з�
   assert.deepEqual(M.latest(restored).values,M.latest(i).values);
  }
 });
-test('описание нарушения допускает любой из двух языков и не принимает пробелы, оценки валидируются отдельно',()=>{
+test('описание нарушения требуется на языке дела, пробелы и текст на другом языке не подходят',()=>{
  const row=assessment();row.descriptionRu='  ';
- assert.deepEqual(registryRowErrors(row),[]);
- row.descriptionKz='';assert.ok(registryRowErrors(row).some(e=>e.key==='description'));
- row.descriptionKz='Қазақша мәтін';row.qualification='incorrect';row.kind='';assert.ok(registryRowErrors(row).some(e=>e.key==='kind'));
- row.kind='financial';row.legislation='other';assert.ok(registryRowErrors(row).some(e=>e.key==='legislation'));
- row.legislation='correct';assert.deepEqual(registryRowErrors(row),[]);
+ assert.deepEqual(registryRowErrors(row,'kz'),[]);
+ assert.deepEqual(registryRowErrors(row,'ru').map(e=>e.key),['description']);
+ row.descriptionKz='';assert.ok(registryRowErrors(row,'kz').some(e=>e.key==='description'));
+ row.descriptionKz='Қазақша мәтін';row.qualification='incorrect';row.kind='';assert.ok(registryRowErrors(row,'kz').some(e=>e.key==='kind'));
+ row.kind='financial';row.legislation='other';assert.ok(registryRowErrors(row,'kz').some(e=>e.key==='legislation'));
+ row.legislation='correct';assert.deepEqual(registryRowErrors(row,'kz'),[]);
 });
 test('оценки нескольких нарушений и их изменения не смешиваются',()=>{
  let i=draft(),values=M.clone(M.latest(i).values);values.registryAssessments=[assessment('one'),{...assessment('two'),qualification:'incorrect',kind:'procedural',noteKz:'Мәтін'}];
@@ -314,7 +315,7 @@ test('подписанная прежняя редакция сохраняет 
 });
 test('казахская форма не подставляет русское описание при отсутствии перевода',()=>{
  const i=draft(),v=M.latest(i),row=assessment();row.descriptionKz='';v.values.registryAssessments=[row];
- const model=printModel(i,v,'kz'),text=JSON.stringify(model.blocks);
+ const model=printModel({...i,caseLanguage:'kz'},v),text=JSON.stringify(model.blocks);
  assert.ok(text.includes('Толтырылмаған'));assert.ok(!text.includes(row.descriptionRu));
  const table=model.blocks.find(b=>b.type==='table');
  assert.equal(table.tableRows[3].cells[0].rowSpan,2);assert.equal(table.tableRows[3].cells[1].span,4);
@@ -521,7 +522,7 @@ test('печать RU и KZ содержит шесть столбцов, вид
   {...assessment('three'),qualification:'incorrect',kind:'financial',administrative:'incorrect'}
  ];
  for(const language of ['ru','kz']){
-  const ru=language==='ru',model=printModel(i,v,language);
+  const ru=language==='ru',model=printModel({...i,caseLanguage:language},v);
   const table=model.blocks.find(b=>b.type==='table');
   assert.equal(table.widths.length,6);
   const rows=table.tableRows.filter(row=>!row.header);
@@ -559,7 +560,7 @@ test('печать RU и KZ содержит шесть столбцов, вид
 test('в прежнем шаблоне также не печатается решение по выводам',()=>{
  const i=draft(),v=M.latest(i);v.formVersion=1;
  for(const language of ['ru','kz']){
-  const text=JSON.stringify(printModel(i,v,language).blocks);
+  const text=JSON.stringify(printModel({...i,caseLanguage:language},v).blocks);
   assert.doesNotMatch(text,/Решение по выводам|Тұжырымдар бойынша шешім/);
  }
 });
@@ -580,6 +581,9 @@ test('заключительный этап требует решения и з�
    assert.throws(()=>M.action(i,'submit',STAFF[0],{},T),/Укажите замечания/);
    values.documentRemarks[1]={textRu:'',textKz:'Нұсқаманы нақтылау'};
    i=M.action(i,'save',STAFF[0],{values},T);
+   assert.throws(()=>M.action(i,'submit',STAFF[0],{},T),/Укажите замечания/);
+   values.documentRemarks[1].textRu='Уточнить предписание';
+   i=M.action(i,'save',STAFF[0],{values},T);
   }
   assert.deepEqual(M.errorsFor(i),[]);
   assert.equal(M.latest(i).values.conclusion.textRu,'');assert.equal(M.latest(i).values.conclusion.textKz,'');
@@ -597,7 +601,9 @@ test('заключительный этап требует решения и з�
   assert.equal(result.demo,true);assert.equal(result.reviewedBy,STAFF[0]);assert.equal(result.agreedBy,M.HEAD);
   assert.equal(result.registrationNumber,M.latest(i).registrationNumber);
   assert.deepEqual(result.documents.map(d=>d.id),['conclusion','instruction']);assert.equal(result.documents[1].decision,decision);
-  assert.equal(result.documents[1].remarks.textKz,decision==='С замечаниями'?'Нұсқаманы нақтылау':'');
+  assert.equal(result.caseLanguage,'ru');
+  assert.equal(result.documents[1].remarks.textRu,decision==='С замечаниями'?'Уточнить предписание':'');
+  assert.equal(result.documents[1].remarks.textKz,'');
   assert.equal(M.step(i,3,STAFF[0]).tone,decision==='Без замечаний'?'done':'waiting');
   if(decision!=='Без замечаний'){
    i=M.action(i,'source-correction',STAFF[0],{reason:'Доработаны итоговые документы'},T);
@@ -673,10 +679,10 @@ test('черновик с общим решением требует выбор�
   assert.equal(M.latest(next).formVersion,DOCUMENT_DECISION_VERSION);
   assert.deepEqual(M.latest(next).values,{...v.values,documentDecisions:['',''],documentRemarks:Array.from({length:2},()=>({textRu:'',textKz:''}))});
   assert.deepEqual(M.migrateRecords([next])[0],next);
-  const signed=legacySigned(old),snapshot=M.clone(signed),printed=printModel(signed,M.latest(signed),'kz');
+  const signed=legacySigned({...old,caseLanguage:'kz'}),snapshot=M.clone(signed),printed=printModel(signed,M.latest(signed));
   const restored=M.migrateRecords([signed])[0];
   assert.deepEqual(restored,snapshot);assert.equal(M.latest(restored).formVersion,formVersion);
-  assert.deepEqual(printModel(restored,M.latest(restored),'kz'),printed);
+  assert.deepEqual(printModel(restored,M.latest(restored)),printed);
   const revised=M.action(restored,'revise',STAFF[0],{},T);
   assert.equal(M.latest(revised).formVersion,DOCUMENT_DECISION_VERSION);
   assert.deepEqual(M.latest(revised).values.documentDecisions,['','']);
@@ -754,7 +760,7 @@ test('печатное решение прежней редакции RU/KZ со
  v.values.registryAssessments=[assessment('скрытая')];v.attachments=[{name:'Ескертулер.docx',size:10,data:'data:text/plain;base64,dGVzdA=='}];
  const number=v.sources[0].number;i.documents[0].number='Изменённый номер после подготовки';
  for(const language of ['ru','kz']){
-  const model=printModel(i,v,language),content=JSON.stringify(model.blocks);
+  const model=printModel({...i,caseLanguage:language},v),content=JSON.stringify(model.blocks);
   assert.equal(model.decisionTemplate,true);assert.equal(model.registryTemplate,undefined);
   assert.ok(content.includes(language==='ru'?'Решение по результатам юридической экспертизы заключительного этапа':'Қорытынды кезеңдегі заң сараптамасының нәтижелері бойынша шешім'));
   assert.ok(content.includes(language==='ru'?'Не соответствуют':'Сәйкес келмейді'));
@@ -776,4 +782,81 @@ test('печатное решение прежней редакции RU/KZ со
   assert.ok(xml.includes(language==='ru'?'Не соответствуют':'Сәйкес келмейді'));assert.ok(xml.includes(number));
   assert.ok(!xml.includes('Скрытый прежний текст RU'));assert.ok(!xml.includes('Сводный реестр нарушений'));
  }
+});
+
+const kzCase={bin:'000000001234',event:'30101-26-12345-ТА',level:2,caseLanguage:'kz',nameKz:'«Оқу орталығы» ММ',purposeKz:'Бюджет қаражатын тексеру'};
+test('казахское дело создаётся без русских полей, язык наследуется между этапами в обоих направлениях',()=>{
+ for(const level of [2,3]){
+  const first=M.createPacket([],{...kzCase,level},T);
+  assert.equal(first.name,'');assert.equal(first.purpose,'');assert.equal(first.purposeDemo,false);
+  const other={bin:first.bin,event:first.event,level:5-level};
+  const second=M.createPacket([first],other,T);
+  assert.equal(second.caseLanguage,'kz');
+  assert.equal(second.nameKz,kzCase.nameKz);assert.equal(second.purposeKz,kzCase.purposeKz);
+  assert.throws(()=>M.createPacket([first],{...other,caseLanguage:'ru',name:'Имя',purpose:'Цель'},T),/уже задан язык/);
+  const [group]=M.groupCases([first,second],M.HEAD);
+  assert.equal(group.name,kzCase.nameKz);assert.equal(group.purpose,kzCase.purposeKz);
+  assert.equal(M.search(group,'Оқу орталығы'),true);
+ }
+ assert.throws(()=>M.createPacket([],{...kzCase,caseLanguage:'en'},T),/язык дела/);
+ assert.throws(()=>M.createPacket([],{...kzCase,nameKz:'  ',name:'Имя'},T),/наименование/);
+ assert.throws(()=>M.createPacket([],{...kzCase,purposeKz:'',purpose:'Цель'},T),/цель/);
+ assert.throws(()=>M.createPacket([],{...kzCase,caseLanguage:'ru'},T),/наименование/);
+ assert.equal(M.createPacket([],{...kzCase,caseLanguage:'kk'},T).caseLanguage,'kz');
+});
+test('при подписании учитывается только описание на языке аудиторского дела',()=>{
+ for(const [language,suffix] of [['ru','Ru'],['kz','Kz']]){
+  const item=draft(2,language==='ru'?packet(2):M.createPacket([],kzCase,T));
+  const row=M.latest(item).values.registryAssessments[0];
+  row['description'+suffix]='   ';
+  assert.deepEqual(M.errorsFor(item).map(e=>e.path),['registryAssessments.0.description']);
+  assert.throws(()=>M.action(item,'sign',STAFF[0],{},T),/Описание нарушения/);
+  row['description'+suffix]=assessment()['description'+suffix];
+  assert.equal(M.latest(M.action(item,'sign',STAFF[0],{},T)).status,'Подписан');
+ }
+});
+test('замечания к документу проверяются на казахском языке и остаются на нём при возврате',()=>{
+ const item=draft(3,M.createPacket([],{...kzCase,level:3},T));
+ const values=M.clone(M.latest(item).values);
+ values.documentDecisions[1]='С замечаниями';values.documentRemarks[1]={textRu:'Только по-русски',textKz:'  '};
+ const incomplete=M.action(item,'save',STAFF[0],{values},T);
+ assert.throws(()=>M.action(incomplete,'submit',STAFF[0],{},T),/Укажите замечания/);
+ values.documentRemarks[1].textKz='Нұсқаманы нақтылау';
+ const pending=M.action(M.action(incomplete,'save',STAFF[0],{values},T),'submit',STAFF[0],{},T);
+ const returned=M.action(pending,'return',M.HEAD,{documentId:'instruction',reason:'Мерзімін нақтылау'},T);
+ const sent=M.action(M.migrateRecords([returned])[0],'submit',STAFF[0],{},T);
+ const result=M.vgaAgreementResult(M.action(sent,'approve',M.HEAD,{},T));
+ assert.equal(result.caseLanguage,'kz');assert.deepEqual(result.documents[1].remarks,{textRu:'',textKz:'Нұсқаманы нақтылау'});
+});
+test('язык печати определяет дело, даже при запросе другого языка, для Word и предпросмотра на обоих этапах',async()=>{
+ for(const level of [2,3])for(const language of ['ru','kz']){
+  const source=M.createPacket([],{...kzCase,level,caseLanguage:language,name:'Русский объект',purpose:'Русская цель'},T);
+  const item=M.action(routed(level,level===3,source),'approve',M.HEAD,{},T);
+  const other=language==='ru'?'kz':'ru',version=M.latest(item);
+  const model=printModel(item,version,other);
+  assert.equal(model.language,language);
+  assert.ok(conclusionFilename(model).endsWith('_'+language.toUpperCase()+'.docx'));
+  const text=level===2?version.values.conclusion:documentRemark;
+  for(const output of [conclusionPreviewHtml(model,100),wordXml(await (await conclusionWord(model)).arrayBuffer())]){
+   assert.ok(output.includes(language==='kz'?kzCase.nameKz:'Русский объект'));
+   assert.ok(!output.includes(language==='kz'?'Русский объект':kzCase.nameKz));
+   assert.ok(output.includes(language==='kz'?text.textKz:text.textRu));
+   assert.ok(!output.includes(language==='kz'?text.textRu:text.textKz));
+  }
+ }
+});
+test('миграция старых дел сохраняет тексты и ссылки и учитывает язык ранее заполненных результатов',()=>{
+ const old=draft(2);delete old.caseLanguage;old.id='ЮЭ-2026-0005';
+ const values=M.latest(old).values;
+ values.registryAssessments[0].descriptionRu='';values.conclusion.textRu='';
+ const other={...packet(3),bin:old.bin,event:old.event,id:'ЮЭ-2026-0006'};delete other.caseLanguage;
+ const input=[old,other],before=M.clone(input),restored=M.migrateRecords(input);
+ assert.deepEqual(input,before);
+ assert.deepEqual(restored.map(i=>i.caseLanguage),['kz','kz']);
+ assert.equal(restored[0].id,old.id);
+ assert.deepEqual(M.latest(restored[0]).values,values);
+ assert.deepEqual(M.migrateRecords(restored),restored);
+ values.conclusion.textRu='Сохранённый текст';
+ const [both]=M.migrateRecords([old]);
+ assert.equal(both.caseLanguage,'ru');assert.deepEqual(M.latest(both).values,values);
 });

@@ -1,5 +1,5 @@
-import { requiresKind, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=registry-notes-1';
-import { caseNumber, documentRemark } from './legal-model.js?v=case-number-1';
+import { requiresKind, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=case-language-1';
+import { auditDetails, caseLanguage, caseNumber, documentRemark, documentTitle } from './legal-model.js?v=case-language-1';
 import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-notes-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
@@ -18,16 +18,10 @@ function finalDecisionModel(item,version,language){
  const byDocument=hasDocumentDecisions(version),withRemarks=version.formVersion===DOCUMENT_DECISION_VERSION;
  const completed=version.status==='Активный',agreed=version.route?.status==='Согласовано';
  const confirmation=agreed?text('Согласовано · демо','Келісілді · демо'):text('Утверждено · демо','Бекітілді · демо');
- const documentNames={
-  'Аудиторское заключение':'Аудиторлық қорытынды',
-  'Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама',
-  'Приказ об утверждении аудиторского заключения':'Аудиторлық қорытындыны бекіту туралы бұйрық'
- };
  p(completed?confirmation:text('Проект · демо','Жоба · демо'),{align:'right',size:10});
  p(title,{style:'Title',align:'center',bold:true,size:14});
  p(text('Юридическая экспертиза 3 · дело № ','Заң сараптамасы 3 · іс № ')+item.id,{align:'center',size:11});
- const context=version.values.context||{};
- p(text('Объект аудита: ','Аудит объектісі: ')+(kz?context.objectKz||item.nameKz||'Көрсетілмеген':context.objectRu||item.name));
+ p(text('Объект аудита: ','Аудит объектісі: ')+(auditDetails(item,version).name||text('Не указан','Көрсетілмеген')));
  p(text('БИН: ','БСН: ')+item.bin);
  p(text('Аудиторское мероприятие № ','Аудиторлық іс-шара № ')+item.event);
  p(text('Дата экспертизы: ','Сараптама күні: ')+fmt(version.values.quality.date));
@@ -36,7 +30,7 @@ function finalDecisionModel(item,version,language){
  if(byDocument)columns.push(text('Решение','Шешім'));
  if(withRemarks)columns.push(text('Замечания','Ескертулер'));
  const rows=version.sources.map((doc,index)=>{
-  const name=kz?doc.titleKz||documentNames[doc.title]||doc.title:doc.title;
+  const name=documentTitle(item,doc);
   const row=[String(index+1),name,doc.number||'—',fmt(doc.date)];
   const choice=version.values.documentDecisions?.[index];
   if(byDocument)row.push(decision(choice));
@@ -103,16 +97,17 @@ function buildPrintModel(item,version,language){
  }
  rows.push({cells:[full(text('ВЫВОДЫ И РЕКОМЕНДАЦИИ ПО РЕЕСТРУ:','ТІЗІЛІМ БОЙЫНША ҚОРЫТЫНДЫЛАР МЕН ҰСЫНЫМДАР:')+'\n'+languageValue(v.conclusion,'text'))]});
  blocks.push({type:'table',widths:[3560,2270,2620,2040,1950,2130],tableRows:rows,fontSize:10,padding:3,borderColor:'000000'});
- for(const [index,row]of (v.remarks||[]).entries()){
+ for(const [index,row]of (v.remarks||[]).filter(r=>r[kz?'remarkKz':'remarkRu']||r[kz?'recommendationKz':'recommendationRu']).entries()){
   p(text('Замечание к документам ','Құжаттарға ескерту ')+(index+1)+': '+languageValue(row,'remark'),{size:10});
-  if(row.recommendationRu||row.recommendationKz)p(text('Рекомендация: ','Ұсыным: ')+languageValue(row,'recommendation'),{size:10});
+  if(row[kz?'recommendationKz':'recommendationRu'])p(text('Рекомендация: ','Ұсыным: ')+languageValue(row,'recommendation'),{size:10});
  }
  p(text('Юрист: ','Заңгер: ')+(version.owner||item.assigned)+'; '+text('дата начала экспертизы: ','сараптаманың басталған күні: ')+fmt(v.quality.date),{size:9});
  p((version.status==='Активный'?text('Сохранённая редакция. ','Сақталған нұсқа. '):text('Проект. ','Жоба. '))+text('Демонстрационный документ. Реальная ЭЦП не применяется.','Демонстрациялық құжат. Нақты ЭЦҚ қолданылмайды.'),{size:9});
  return {id:item.id,level:item.level,language,title:text('Юридическое заключение','Заң сараптамасының қорытындысы'),draft:version.status!=='Активный',registryTemplate:true,page:{width:16838,height:11906,contentWidth:14570,margin:{top:567,bottom:567,left:1134,right:1134}},printStyle:{bodySize:20,titleSize:24,tableSize:20},blocks};
 }
 
-export function printModel(item,version,language='ru'){
+export function printModel(item,version){
+ const language=caseLanguage(item);
  const model=buildPrintModel({...item,id:caseNumber(item.id)},version,language);
  if(version.registrationNumber){
   const titleIndex=model.blocks.findIndex(block=>block.style==='Title');

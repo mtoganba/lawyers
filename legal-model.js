@@ -1,6 +1,6 @@
 import { STAFF, expertiseDocuments, caseNumber, nextCaseNumber } from './core.js?v=case-number-1';
 export { caseNumber };
-import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, requiresKind, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=registry-notes-1';
+import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, languageSuffix, registryRowErrors, requiresKind, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=case-language-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD];
@@ -18,6 +18,42 @@ export const TABS = {
 export const clone = value => structuredClone(value);
 export const headOf = item => HEADS.includes(item.head)?item.head:HEAD;
 export const latest = item => item?.vga?.revisions?.at(-1) || null;
+export const CASE_LANGUAGES={ru:'Русский',kz:'Қазақша'};
+function languageCode(value){
+ const code=String(value||'').trim().toLowerCase();
+ return code==='kk'?'kz':Object.hasOwn(CASE_LANGUAGES,code)?code:null;
+}
+export const caseLanguage=item=>languageCode(item?.caseLanguage)||'ru';
+export const caseSuffix=item=>languageSuffix(caseLanguage(item));
+export function auditDetails(item,version){
+ const context=version?.values?.context||{},suffix=caseSuffix(item);
+ return {
+  name:context['object'+suffix]||(suffix==='Kz'?item.nameKz:item.name)||'',
+  purpose:context['purpose'+suffix]||(suffix==='Kz'?item.purposeKz:item.purpose)||''
+ };
+}
+// The old demo required Russian source details, but legal text could be entered only in Kazakh.
+// Keep the original language columns intact, including submitted revisions.
+function restoreCaseLanguages(records){
+ const groups=new Map();
+ for(const record of records){
+  const key=record.bin+'|'+record.event;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(record);
+ }
+ for(const group of groups.values()){
+  const known=group.map(i=>languageCode(i.caseLanguage)).find(Boolean);
+  const hasText=suffix=>group.some(i=>{
+   const values=latest(i)?.values||{};
+   return [values.conclusion?.['text'+suffix],i.result?.[suffix==='Kz'?'textKz':'text'],
+    ...(values.registryAssessments||[]).map(row=>row['description'+suffix]),
+    ...(values.documentRemarks||[]).map(row=>row?.['text'+suffix])
+   ].some(text=>String(text||'').trim());
+  });
+  const fallback=known||((hasText('Kz')&&!hasText('Ru'))||group.some(i=>!i.name&&i.nameKz)?'kz':'ru');
+  for(const i of group)i.caseLanguage=languageCode(i.caseLanguage)||fallback;
+ }
+}
 export const isInReview = version => ['На утверждении','На согласовании'].includes(version?.status);
 export function documentStatus(item,version=latest(item)){
  if(item?.level===3){
@@ -55,6 +91,7 @@ export function vgaAgreementResult(item,version=latest(item)){
  if(item?.level!==3||version?.formVersion!==DOCUMENT_DECISION_VERSION||version.status!=='Активный'||version.route?.status!=='Согласовано')return null;
  return {
   demo:true,
+  caseLanguage:caseLanguage(item),
   auditEventNumber:item.event,
   evgaCaseNumber:auditRegistration(item).evgaCaseNumber,
   registrationNumber:version.registrationNumber,
@@ -65,7 +102,7 @@ export function vgaAgreementResult(item,version=latest(item)){
   documents:version.sources.map((doc,index)=>({
    id:doc.id,title:doc.title,number:doc.number,version:doc.version,
    decision:documentDecision(version.values,index,version),
-   remarks:documentRemark(version.values,index)
+   remarks:{textRu:'',textKz:'',['text'+caseSuffix(item)]:documentRemark(version.values,index)['text'+caseSuffix(item)]}
   }))
  };
 }
@@ -97,13 +134,13 @@ const blankValues = item => ({
 export function auditPurpose(item){
  const saved=latest(item)?.values.context;
  if(!String(item.purpose||'').trim())item.purpose=saved?.purposeRu||saved?.purpose||'';
- if(!item.purpose){
+ item.purposeKz ||= saved?.purposeKz||'';
+ if(!item.purpose&&!item.purposeKz){
   const efficiency=(item.event||'').includes('ЭА');
   item.purpose=efficiency?'Оценка эффективности использования бюджетных средств и активов.':'Оценка соблюдения законодательства при использовании бюджетных средств и активов.';
   item.purposeKz=efficiency?'Бюджет қаражаты мен активтерді пайдалану тиімділігін бағалау.':'Бюджет қаражаты мен активтерді пайдалану кезінде заңнаманың сақталуын бағалау.';
   item.purposeDemo=true;
  }
- item.purposeKz ||= saved?.purposeKz||'';
  return item;
 }
 export function auditMetadata(item){
@@ -133,14 +170,25 @@ export function auditDateSummary(item,version=latest(item)){
 }
 function registryValues(item,values){
  const next=clone(values),context=next.context||{};
- next.context={...context,objectRu:context.objectRu||context.object||item.name,objectKz:context.objectKz||item.nameKz||item.name,purposeRu:context.purposeRu||context.purpose||item.purpose,purposeKz:context.purposeKz||item.purposeKz||''};
+ next.context={...context,objectRu:context.objectRu||context.object||item.name||'',objectKz:context.objectKz||item.nameKz||'',purposeRu:context.purposeRu||context.purpose||item.purpose||'',purposeKz:context.purposeKz||item.purposeKz||''};
  next.registryAssessments ||= [];
  return next;
 }
+const kazakhDocumentNames={
+ 'Аудиторский отчёт':'Аудиторлық есеп',
+ 'Реестр нарушений':'Бұзушылықтар тізілімі',
+ 'Аудиторские доказательства':'Аудиторлық дәлелдемелер',
+ 'Аудиторское заключение':'Аудиторлық қорытынды',
+ 'Предписание на устранение нарушений':'Бұзушылықтарды жою туралы нұсқама',
+ 'Приказ об утверждении аудиторского заключения':'Аудиторлық қорытындыны бекіту туралы бұйрық'
+};
+export function documentTitle(item,doc){
+ return caseLanguage(item)==='kz'?doc.titleKz||kazakhDocumentNames[doc.title]||doc.title:doc.title;
+}
 function demoDocument(item,id,title,prefix,kind){
  return {
-  id,title,kind,number:prefix+'-'+item.event,version:1,date:item.received,history:[],
-  content:'Демонстрационный документ ручного задания. Интеграция с ВГА не подключена.'
+  id,title:documentTitle(item,{title}),kind,number:prefix+'-'+item.event,version:1,date:item.received,history:[],
+  content:caseLanguage(item)==='kz'?'Қолмен жасалған тапсырманың демонстрациялық құжаты. ВГА жүйесімен интеграция қосылмаған.':'Демонстрационный документ ручного задания. Интеграция с ВГА не подключена.'
  };
 }
 const isUnsignedDraft=version=>DRAFTS.includes(version.status)&&!version.expertMark&&!version.headMark&&!version.route;
@@ -204,7 +252,9 @@ function revision(item,values,actor,now,status='Открыто'){
  };
 }
 export function migrateRecords(input) {
- return clone(input).filter(item=>[2,3].includes(Number(item.level))).map(item=>{
+ const records=clone(input).filter(item=>[2,3].includes(Number(item.level)));
+ restoreCaseLanguages(records);
+ return records.map(item=>{
   item.level=Number(item.level);
   // A submitted or approved edition retains the exact set reviewed at that time.
   const current=latest(item);
@@ -255,13 +305,13 @@ export function alignValues(values) {
 }
 export function errorsFor(item,values=latest(item)?.values) {
  if(!values)return [{path:'',message:item.level===3?'Сначала создайте решение.':'Сначала создайте заключение.'}];
- const version=latest(item);
+ const version=latest(item),language=caseLanguage(item);
  if(hasDocumentDecisions(version)){
   if(!version.sources.length)return [{path:'documentDecisions',message:'Дождитесь поступления документов на экспертизу.'}];
   return version.sources.flatMap((doc,index)=>{
    const decision=documentDecision(values,index,version),description='по документу «'+doc.title+'»'+(doc.number?' № '+doc.number:'')+'.';
    if(!decision)return [{path:'documentDecisions.'+index,message:'Выберите решение '+description}];
-   if(version.formVersion===DOCUMENT_DECISION_VERSION&&decision==='С замечаниями'&&!fieldComplete(DOCUMENT_REMARK_FIELD,documentRemark(values,index))){
+   if(version.formVersion===DOCUMENT_DECISION_VERSION&&decision==='С замечаниями'&&!fieldComplete(DOCUMENT_REMARK_FIELD,documentRemark(values,index),language)){
     return [{path:'documentRemarks.'+index+'.text',message:'Укажите замечания '+description}];
    }
    return [];
@@ -275,18 +325,18 @@ export function errorsFor(item,values=latest(item)?.values) {
   if(section.minRows&&rows.length<section.minRows)errors.push({path:section.key,message:'Добавьте хотя бы одну оценку по реестру.'});
   if(section.key==='registryAssessments'){
    rows.forEach((row,index)=>{
-    for(const e of registryRowErrors(row))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:e.message});
+    for(const e of registryRowErrors(row,language))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:e.message});
    });
    continue;
   }
   for(let i=0;i<rows.length;i++)for(const f of section.fields){
    if(f.hidden || f.readOnly || !f.required)continue;
-   if(!fieldComplete(f,rows[i]))errors.push({path:section.key+(section.collection?'.'+i:'')+'.'+f.key,message:'Заполните «'+f.label+'».'});
+   if(!fieldComplete(f,rows[i],language))errors.push({path:section.key+(section.collection?'.'+i:'')+'.'+f.key,message:'Заполните «'+f.label+'».'});
   }
  }
  if(!DECISIONS[values.conclusion.decision]) errors.push({path:'conclusion.decision',message:'Выберите решение по выводам.'});
  if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length && !errors.some(e=>e.path==='registryAssessments')){
-  const current=latest(item)?.formVersion===2,hasConclusion=[values.conclusion.textRu,values.conclusion.textKz].some(text=>String(text||'').trim());
+  const current=latest(item)?.formVersion===2,hasConclusion=String(values.conclusion['text'+caseSuffix(item)]||'').trim();
   if(!current||!hasConclusion)errors.push(current?{path:'conclusion.text',message:'Заполните выводы и рекомендации по реестру или добавьте оценку по реестру.'}:{path:'registryAssessments',message:'Добавьте оценку по реестру или замечание к документам.'});
  }
  if(values.conclusion.decision==='Без замечаний'&&(values.registryAssessments||[]).some(hasNegativeAssessment))errors.push({path:'conclusion.decision',message:'В оценке по реестру есть несоответствия. Уточните решение по выводам.'});
@@ -391,7 +441,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
    v.registrationNumber ||= nextRegistrationNumber(item,data.records||[],now);
    v.status='Активный';v.headMark={by:actor,at:now,mode:'demo'};v.route.status=finalStage?'Согласовано':'Утверждено';
    const result=hasDocumentDecisions(v)
-    ? v.sources.map((doc,index)=>doc.title+' — '+choiceLabel(documentDecisionField(v),documentDecision(v.values,index,v))).join('\n')
+    ? v.sources.map((doc,index)=>documentTitle(item,doc)+' — '+choiceLabel(documentDecisionField(v),documentDecision(v.values,index,v),caseLanguage(item))).join('\n')
     : DECISIONS[v.values.conclusion.decision];
    event(item,finalStage?DECISION_AGREED_EVENT:'Заключение утверждено · демо',result,actor,now);
   }
@@ -434,12 +484,25 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
  const current=latest(item);item.status=item.vga.declined||current?.status==='Активный'?'completed':isInReview(current)?'review':item.assigned?'work':'new';
  return item;
 }
+export function linkedPacket(records,bin,auditEvent){
+ return records.find(record=>record.bin===bin.trim()&&record.event.trim()===auditEvent.trim());
+}
 export function createPacket(records,values,now=new Date().toISOString(),actor=HEAD){
  assert(isHead(records,actor),'Создание задания доступно только руководителю юридической экспертизы.');
  const level=Number(values.level);assert([2,3].includes(level),'Доступны только юридическая экспертиза 2 и 3.');
- const name=String(values.name||'').trim(),bin=String(values.bin||'').trim(),auditEvent=String(values.event||'').trim();
- assert(name&&/^\d{12}$/.test(bin)&&auditEvent,'Укажите наименование, БИН из 12 цифр и номер мероприятия.');
+ const bin=String(values.bin||'').trim(),auditEvent=String(values.event||'').trim();
+ assert(/^\d{12}$/.test(bin)&&auditEvent,'Укажите БИН из 12 цифр и номер мероприятия.');
  assert(!records.some(x=>x.bin===bin&&x.event.trim()===auditEvent&&x.level===level),'Задание этого этапа уже существует.');
+ const linkedCase=linkedPacket(records,bin,auditEvent);
+ const requested=languageCode(values.caseLanguage);
+ assert(values.caseLanguage==null||requested,'Выберите язык дела.');
+ const language=linkedCase?caseLanguage(linkedCase):requested||'ru';
+ assert(!requested||language===requested,'У этого аудиторского дела уже задан язык «'+CASE_LANGUAGES[language]+'».');
+ const sourceText=key=>String(values[key]??linkedCase?.[key]??'').trim();
+ const details={name:sourceText('name'),nameKz:sourceText('nameKz'),purpose:sourceText('purpose'),purposeKz:sourceText('purposeKz'),caseLanguage:language};
+ const selected=auditDetails(details);
+ assert(selected.name,'Укажите наименование объекта на языке дела.');
+ assert(!requested||selected.purpose,'Укажите цель (предмет) аудита на языке дела.');
  const auditType=String(values.auditType||AUDIT_TYPES[0]).trim(),checkType=String(values.checkType||CHECK_TYPES[0]).trim(),electronic=values.electronic??false;
  assert(AUDIT_TYPES.includes(auditType)&&CHECK_TYPES.includes(checkType),'Выберите тип аудита и тип проверки из списка.');
  assert([true,false,'true','false'].includes(electronic),'Выберите электронный или традиционный аудит.');
@@ -447,9 +510,8 @@ export function createPacket(records,values,now=new Date().toISOString(),actor=H
  assert(!authorityCode||/^\d{5}$/.test(authorityCode),'Укажите код органа СУР/ФК из пяти цифр.');
  assert(!evgaCaseNumber||/^\d+$/.test(evgaCaseNumber),'Укажите порядковый номер дела ЭВГА цифрами.');
  assert(!registrationYear||/^[1-9]\d{3}$/.test(registrationYear),'Укажите год по утверждённому перечню четырьмя цифрами.');
- const item={id:nextCaseNumber(records),name,nameKz:String(values.nameKz||'').trim(),bin,event:auditEvent,purpose:String(values.purpose||'').trim(),purposeKz:String(values.purposeKz||'').trim(),purposeDemo:false,level,assigned:'',head:actor,status:'new',received:now.slice(0,10),origin:'manual-demo',directions:[],iteration:1,auditor:'Аудитор · демо',auditGroup:[],programQuestions:[],violations:[],history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false,vga:{schemaVersion:2,revisions:[],archivedConclusions:[],declined:null}};
+ const item={id:nextCaseNumber(records),...details,bin,event:auditEvent,purposeDemo:false,level,assigned:'',head:actor,status:'new',received:now.slice(0,10),origin:'manual-demo',directions:[],iteration:1,auditor:'Аудитор · демо',auditGroup:[],programQuestions:[],violations:[],history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false,vga:{schemaVersion:2,revisions:[],archivedConclusions:[],declined:null}};
  Object.assign(item,{auditType,checkType,electronic:electronic===true||electronic==='true'});
- const linkedCase=records.find(record=>record.bin===bin&&record.event.trim()===auditEvent);
  const registration=auditRegistration(linkedCase||item);
  item.authorityCode=authorityCode||registration.authorityCode;
  item.evgaCaseNumber=evgaCaseNumber||registration.evgaCaseNumber;
@@ -460,7 +522,14 @@ export function createPacket(records,values,now=new Date().toISOString(),actor=H
 }
 export function groupCases(records,actor){
  const map=new Map();
- for(const item of visible(records,actor)){const key=item.bin+'|'+item.event;if(!map.has(key))map.set(key,{id:item.id,key,name:item.name,nameKz:item.nameKz||'',bin:item.bin,event:item.event,purpose:item.purpose||'',purposeKz:item.purposeKz||'',stages:{}});map.get(key).stages[item.level]=item;}
+ for(const item of visible(records,actor)){
+  const key=item.bin+'|'+item.event;
+  if(!map.has(key)){
+   const details=auditDetails(item);
+   map.set(key,{id:item.id,key,name:details.name||item.name||item.bin,nameKz:item.nameKz||'',bin:item.bin,event:item.event,purpose:details.purpose,caseLanguage:caseLanguage(item),stages:{}});
+  }
+  map.get(key).stages[item.level]=item;
+ }
  return [...map.values()];
 }
 export function step(item,level,actor){

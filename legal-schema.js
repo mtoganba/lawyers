@@ -9,7 +9,7 @@ export const VIOLATION_KINDS = [{value:'financial',ru:'Финансовые',kz:
 export const EVIDENCE = [{value:'complete',ru:'Обеспечена',kz:'Қамтамасыз етілген'},{value:'incomplete',ru:'Не обеспечена',kz:'Қамтамасыз етілмеген'}];
 const select = (key,label,choices,extra={}) => ({key,label,type:'select',required:true,choices,options:choices.map(c=>c.value),...extra});
 export const REGISTRY_FIELDS = [
- {key:'description',label:'Описание нарушения по реестру (ссылка на проект аудиторского отчета, аудиторский отчет встречной проверки)',type:'bilingual',required:true,eitherLanguage:true},
+ {key:'description',label:'Описание нарушения по реестру (ссылка на проект аудиторского отчета, аудиторский отчет встречной проверки)',type:'bilingual',required:true},
  select('qualification','Правильность квалификации по разделу реестра (финансовые, процедурные, иные)',QUALIFICATIONS,{half:true}),
  select('kind','Вид',VIOLATION_KINDS,{half:true}),
  select('legislation','Правильность применения законодательства и ссылок на конкретные нормы правовых актов при квалификации',correct),
@@ -55,7 +55,7 @@ const documentDecision={
 };
 export const hasDocumentDecisions=version=>[4,DOCUMENT_DECISION_VERSION].includes(version?.formVersion);
 export const documentDecisionField=version=>version?.formVersion===DOCUMENT_DECISION_VERSION?documentDecision:FINAL_DECISION_FIELD;
-export const DOCUMENT_REMARK_FIELD={key:'text',label:'Замечания к документу',type:'bilingual',required:true,eitherLanguage:true};
+export const DOCUMENT_REMARK_FIELD={key:'text',label:'Замечания к документу',type:'bilingual',required:true};
 export const QUALITY_FORMS = {
  2:REGISTRY_FORMS[2],
  3:{...previousFinalForm,version:DOCUMENT_DECISION_VERSION,sections:[
@@ -69,17 +69,19 @@ export function schemaFor(level,version){
  if(level===3&&version?.formVersion===3)return previousFinalForm;
  return QUALITY_FORMS[level];
 }
-export const fieldComplete = (field,values) => field.type==='bilingual'
- ? Boolean(String(values[field.key+'Ru']||'').trim() || field.eitherLanguage&&String(values[field.key+'Kz']||'').trim())
- : values[field.key]!=null && String(values[field.key]).trim()!=='';
+export const languageSuffix = language => language==='kz'?'Kz':'Ru';
+export function fieldComplete(field,values,language='ru'){
+ const key=field.type==='bilingual'?field.key+languageSuffix(language):field.key;
+ return String(values[key]??'').trim()!=='';
+}
 export const hasNegativeAssessment = row => row.qualification==='incorrect'||row.legislation==='incorrect'||row.evidence==='incomplete'||row.administrative==='incorrect';
 export const choiceLabel = (field,value,language='ru') => field.choices?.find(c=>c.value===value)?.[language]||'';
 export const requiresKind = row => row.qualification==='incorrect';
-export function registryRowErrors(row){
+export function registryRowErrors(row,language='ru'){
  const errors=[];
  for(const field of REGISTRY_FIELDS){
   if(field.key==='kind'&&!requiresKind(row))continue;
-  if(field.required&&!fieldComplete(field,row))errors.push({key:field.key,message:'Заполните «'+field.label+'».'});
+  if(field.required&&!fieldComplete(field,row,language))errors.push({key:field.key,message:'Заполните «'+field.label+'».'});
   else if(field.options&&row[field.key]&&!field.options.includes(row[field.key]))errors.push({key:field.key,message:'Выберите допустимое значение поля «'+field.label+'».'});
  }
  return errors;

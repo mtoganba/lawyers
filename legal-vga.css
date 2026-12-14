@@ -390,9 +390,9 @@ main#main { padding:24px 25px 40px; }
 .legal-vga .word-viewer-toolbar { background:#3a3b3d; color:#fff; }
 .legal-vga .word-document-frame { display:block; width:100%; height:calc(100vh - 230px); min-height:600px; border:0; }
 .legal-vga .word-viewer-controls .button { background:transparent; color:#fff; min-width:32px; }
-.legal-vga .evga-server-print .print-language-switch { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-.legal-vga .print-language-switch button { border:0; border-radius:0; padding:10px 17px; }
-.legal-vga .print-language-switch button.active { background:var(--blue); color:#fff; }
+.case-language { display:inline-flex;align-items:center;min-height:32px;padding:5px 12px;border-radius:6px;background:#e8eff7;color:#173f62;font-size:13px;font-weight:600; }
+.case-text .field-label small { display:inline-block;margin-left:8px;font-size:12px;line-height:18px;color:var(--muted);font-weight:500; }
+.case-text textarea { min-height:104px;width:100%;resize:vertical; }
 #modal { width:min(960px,calc(100vw - 24px)); max-height:90vh; }
 #modal .modal-body { max-height:70vh; overflow:auto; }
 #modal .field { margin-bottom:16px; }
@@ -438,6 +438,7 @@ main#main { padding:24px 25px 40px; }
 .legal-vga .quality-objects-table td > .quality-state { display:inline-flex; margin-bottom:4px; }
 .legal-vga .stage-footnote { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
 .legal-vga .qc-stage .qc-facts { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media(min-width:901px) { .legal-vga .qc-object .qc-facts { grid-template-columns:1.2fr 1fr .8fr 2fr; } }
 @media(max-width:1000px) { .legal-vga .qc-stage .qc-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .legal-vga .qc-stage .qc-facts { grid-template-columns:minmax(0,1fr); } }
 /* One registry violation is one independent assessment. */
@@ -502,8 +503,10 @@ main#main { padding:24px 25px 40px; }
 .legal-vga .quality-registry-head { display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap; }
 .legal-vga .manual-task-notice { margin:0;color:var(--muted);font-size:13px;line-height:1.6; }
 #modal .manual-task-description { margin:0 0 18px;line-height:1.6; }
-#modal .manual-task-fields .bilingual { padding-top:16px;border-top:1px solid var(--line); }
-#modal .manual-task-fields .bilingual h4 { margin:0;font-size:15px;line-height:1.5; }
+#modal .manual-task-fields > .field { margin:0; }
+#modal .manual-case-text { padding-top:14px;border-top:1px solid var(--line); }
+#modal .manual-case-text p { margin:0 0 14px;line-height:1.5;font-size:13px; }
+#modal .manual-task-fields select:disabled { opacity:1;color:var(--text);background:#f4f6f9; }
 
 #modal [data-field="row.kind"]:disabled { background:#f4f6f9;color:var(--muted);cursor:not-allowed;opacity:1; }
 
