@@ -1,12 +1,5 @@
 import { QUALITY_FORMS as VGA_FORMS } from './legal-schema-vga.js?v=registry-form-1';
 
-// Categories and print columns follow the supplied «ЮЗ к реестру».
-export const CATEGORIES = [
- {value:'revenue',ru:'При поступлении средств в бюджет',kz:'Бюджетке қаражат түскен кезде'},
- {value:'spending',ru:'По использованию бюджетных средств и активов',kz:'Бюджет қаражаты мен активтерді пайдалану бойынша'},
- {value:'statements',ru:'По искажению финансовой отчетности, установленные при проведении аудита финансовой отчетности',kz:'Қаржылық есептілік аудитін жүргізу кезінде анықталған қаржылық есептіліктің бұрмалануы бойынша'},
- {value:'procedural',ru:'По процедурным нарушениям законодательства в деятельности объекта государственного аудита, в том числе связанные с реализацией его задач и функций',kz:'Мемлекеттік аудит объектісінің қызметіндегі, оның ішінде оның міндеттері мен функцияларын іске асыруға байланысты заңнаманың рәсімдік бұзушылықтары бойынша'}
-];
 const correct = [{value:'correct',ru:'Правильная',kz:'Дұрыс'},{value:'incorrect',ru:'Неправильная',kz:'Дұрыс емес'}];
 export const QUALIFICATIONS = [
  {value:'correct',ru:'Квалификация по разделу реестра правильная',kz:'Тізілім бөлімі бойынша саралау дұрыс'},
@@ -17,12 +10,12 @@ export const EVIDENCE = [{value:'complete',ru:'Обеспечена',kz:'Қам�
 const select = (key,label,choices,extra={}) => ({key,label,type:'select',required:true,choices,options:choices.map(c=>c.value),...extra});
 export const REGISTRY_FIELDS = [
  {key:'description',label:'Описание нарушения по реестру (ссылка на проект аудиторского отчета, аудиторский отчет встречной проверки)',type:'bilingual',required:true,eitherLanguage:true},
- select('category','Выберите категорию',CATEGORIES,{placeholder:'Выберите категорию'}),
  select('qualification','Правильность квалификации по разделу реестра (финансовые, процедурные, иные)',QUALIFICATIONS,{half:true}),
  select('kind','Вид',VIOLATION_KINDS,{half:true}),
  select('legislation','Правильность применения законодательства и ссылок на конкретные нормы правовых актов при квалификации',correct),
  select('evidence','Наличие и полнота документов, подтверждающих нарушение',EVIDENCE),
- select('administrative','Правильность применения ссылок на статьи КоАП (при наличии признаков состава административного правонарушения с указанием целесообразности направления в уполномоченные органы)',correct,{required:false,placeholder:'Не указано',hint:'Заполняется при наличии признаков состава административного правонарушения'})
+ select('administrative','Правильность применения ссылок на статьи КоАП (при наличии признаков состава административного правонарушения с указанием целесообразности направления в уполномоченные органы)',correct,{required:false,placeholder:'Не указано',hint:'Заполняется при наличии признаков состава административного правонарушения'}),
+ {key:'note',label:'Примечание',type:'bilingual',required:false}
 ];
 export const REGISTRY_FORMS = Object.fromEntries([2,3].map(level=>{
  const original=structuredClone(VGA_FORMS[level]);
@@ -81,9 +74,11 @@ export const fieldComplete = (field,values) => field.type==='bilingual'
  : values[field.key]!=null && String(values[field.key]).trim()!=='';
 export const hasNegativeAssessment = row => row.qualification==='incorrect'||row.legislation==='incorrect'||row.evidence==='incomplete'||row.administrative==='incorrect';
 export const choiceLabel = (field,value,language='ru') => field.choices?.find(c=>c.value===value)?.[language]||'';
+export const requiresKind = row => row.qualification==='incorrect';
 export function registryRowErrors(row){
  const errors=[];
  for(const field of REGISTRY_FIELDS){
+  if(field.key==='kind'&&!requiresKind(row))continue;
   if(field.required&&!fieldComplete(field,row))errors.push({key:field.key,message:'Заполните «'+field.label+'».'});
   else if(field.options&&row[field.key]&&!field.options.includes(row[field.key]))errors.push({key:field.key,message:'Выберите допустимое значение поля «'+field.label+'».'});
  }

@@ -1,6 +1,6 @@
-import { CATEGORIES, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=document-agreement-1';
-import { documentRemark } from './legal-model.js?v=document-agreement-1';
-import { printModel as vgaPrintModel } from './legal-print-vga.js?v=final-agreement-1';
+import { requiresKind, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=registry-notes-1';
+import { documentRemark } from './legal-model.js?v=registry-notes-1';
+import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-notes-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
 
@@ -73,37 +73,36 @@ function buildPrintModel(item,version,language){
  p(text('Юридическое заключение','Заң сараптамасының қорытындысы'),{style:'Title',align:'center',size:12,bold:true});
  p(item.level===2?text('к Аудиторскому отчету, реестру выявленных нарушений по результатам аудиторского мероприятия','Аудиторлық іс-шара нәтижелері бойынша аудиторлық есепке, анықталған бұзушылықтар тізіліміне'):text('к Аудиторскому заключению и предписанию по результатам аудиторского мероприятия','Аудиторлық іс-шара нәтижелері бойынша аудиторлық қорытынды мен нұсқамаға'),{align:'center',size:12,bold:true});
  p(text('Юридическая экспертиза ','Заң сараптамасы ')+item.level+', '+item.id+', '+text('версия №','№ нұсқа ')+version.number,{align:'center',size:9});
- const full=(content,extra={})=>({text:content,span:5,...extra});
  const headers=[
   text('Описание нарушения по реестру (ссылка на проект аудиторского отчета, аудиторский отчет встречной проверки)','Тізілім бойынша бұзушылықтың сипаттамасы (аудиторлық есеп жобасына, үстеме тексерудің аудиторлық есебіне сілтеме)'),
   text('Правильность квалификации по разделу реестра (финансовые, процедурные, иные)','Тізілім бөлімі бойынша саралаудың дұрыстығы (қаржылық, рәсімдік, өзге)'),
   text('Правильность применения законодательства и ссылок на конкретные нормы правовых актов при квалификации','Саралау кезінде заңнаманы және құқықтық актілердің нақты нормаларына сілтемелерді қолданудың дұрыстығы'),
   text('Наличие и полнота документов, подтверждающих нарушение','Бұзушылықты растайтын құжаттардың болуы және толықтығы'),
-  text('Правильность применения ссылок на статьи КоАП (при наличии признаков состава административного правонарушения с указанием целесообразности направления в уполномоченные органы)','ӘҚБтК баптарына сілтемелерді қолданудың дұрыстығы (әкімшілік құқық бұзушылық құрамының белгілері болған кезде уәкілетті органдарға жіберудің орындылығын көрсете отырып)')
+  text('Правильность применения ссылок на статьи КоАП','ӘҚБтК баптарына сілтемелерді қолданудың дұрыстығы'),
+  text('Примечание','Ескертпе')
  ];
+ const full=(content,extra={})=>({text:content,span:headers.length,...extra});
+ const heading=(label,extra={})=>({text:label,bold:true,align:'center',...extra});
  const rows=[
   {header:true,cells:[full(text('Наименование (цель) аудиторского мероприятия: ','Аудиторлық іс-шараның атауы (мақсаты): ')+languageValue(v.context,'purpose'),{bold:true})]},
   {header:true,cells:[full(text('Наименование объекта: ','Объектінің атауы: ')+languageValue(v.context,'object'),{bold:true})]},
   {header:true,cells:[full(text('Правовая оценка выявленных нарушений (по реестру)','Анықталған бұзушылықтарды құқықтық бағалау (тізілім бойынша)'),{bold:true,align:'center'})]},
-  {header:true,cells:[{text:headers[0],rowSpan:2,bold:true,align:'center'},{text:text('Выводы о характере нарушения','Бұзушылықтың сипаты туралы қорытындылар'),span:4,bold:true,align:'center'}]},
-  {header:true,cells:headers.slice(1).map(label=>({text:label,bold:true,align:'center'}))}
+  {header:true,cells:[
+   heading(headers[0],{rowSpan:2}),
+   heading(text('Выводы о характере нарушения','Бұзушылықтың сипаты туралы қорытындылар'),{span:4}),
+   heading(headers[5],{rowSpan:2})
+  ]},
+  {header:true,cells:headers.slice(1,-1).map(label=>heading(label))}
  ];
  const lookup=(key,value,fallback=empty)=>choiceLabel(REGISTRY_FIELDS.find(f=>f.key===key),value,language)||fallback;
- let number=0;
- for(const category of CATEGORIES){
-  const matches=(v.registryAssessments||[]).filter(r=>r.category===category.value);
-  if(!matches.length)continue;
-  rows.push({keepNext:true,cells:[full(category[language],{bold:true,italic:true,align:'center'})]});
-  for(const row of matches){
-   const kind=lookup('kind',row.kind,'').toLocaleLowerCase(kz?'kk':'ru');
-   const qualification=lookup('qualification',row.qualification)+(kind?'\n('+kind+')':'');
-   rows.push({cells:[String(++number)+'. '+languageValue(row,'description'),qualification,lookup('legislation',row.legislation),lookup('evidence',row.evidence),row.administrative?lookup('administrative',row.administrative):'—']});
-  }
+ for(const [index,row] of (v.registryAssessments||[]).entries()){
+  const kind=requiresKind(row)?lookup('kind',row.kind,'').toLocaleLowerCase(kz?'kk':'ru'):'';
+  const qualification=lookup('qualification',row.qualification)+(kind?'\n('+kind+')':'');
+  const note=String(row[kz?'noteKz':'noteRu']||'').trim();
+  rows.push({cells:[String(index+1)+'. '+languageValue(row,'description'),qualification,lookup('legislation',row.legislation),lookup('evidence',row.evidence),row.administrative?lookup('administrative',row.administrative):'—',note]});
  }
  rows.push({cells:[full(text('ВЫВОДЫ И РЕКОМЕНДАЦИИ ПО РЕЕСТРУ:','ТІЗІЛІМ БОЙЫНША ҚОРЫТЫНДЫЛАР МЕН ҰСЫНЫМДАР:')+'\n'+languageValue(v.conclusion,'text'))]});
- blocks.push({type:'table',widths:[4219,2551,2551,2693,3120],tableRows:rows,fontSize:10,padding:3,borderColor:'000000'});
- const decisions=kz?{'Без замечаний':'Сәйкес келеді','С замечаниями':'Ескертпелермен сәйкес келеді','Не соответствуют':'Сәйкес келмейді'}:{'Без замечаний':'Соответствуют','С замечаниями':'Соответствуют с замечаниями','Не соответствуют':'Не соответствуют'};
- p(text('Решение по выводам: ','Тұжырымдар бойынша шешім: ')+(decisions[v.conclusion.decision]||empty),{size:10});
+ blocks.push({type:'table',widths:[3560,2270,2620,2040,1950,2130],tableRows:rows,fontSize:10,padding:3,borderColor:'000000'});
  for(const [index,row]of (v.remarks||[]).entries()){
   p(text('Замечание к документам ','Құжаттарға ескерту ')+(index+1)+': '+languageValue(row,'remark'),{size:10});
   if(row.recommendationRu||row.recommendationKz)p(text('Рекомендация: ','Ұсыным: ')+languageValue(row,'recommendation'),{size:10});

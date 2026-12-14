@@ -1,5 +1,5 @@
-import { STAFF, expertiseDocuments } from './core.js?v=no-final-summary-1';
-import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=document-agreement-1';
+import { STAFF, expertiseDocuments } from './core.js?v=registry-notes-1';
+import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, requiresKind, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=registry-notes-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD];
@@ -136,35 +136,25 @@ function registryValues(item,values){
  next.registryAssessments ||= [];
  return next;
 }
-const approvalOrderTitle='Приказ об утверждении аудиторского заключения';
-const isApprovalOrder=doc=>doc.id==='approval-order'||doc.title===approvalOrderTitle;
 function demoDocument(item,id,title,prefix,kind){
  return {
   id,title,kind,number:prefix+'-'+item.event,version:1,date:item.received,history:[],
   content:'Демонстрационный документ ручного задания. Интеграция с ВГА не подключена.'
  };
 }
-function ensureDemoApprovalOrder(item){
- if(item.level!==3||item.origin!=='manual-demo')return null;
- const existing=item.documents.find(isApprovalOrder);
- if(existing)return existing;
- const order=demoDocument(item,'approval-order',approvalOrderTitle,'ПР','Итоговый документ');
- item.documents.push(order);
- return order;
-}
 const isUnsignedDraft=version=>DRAFTS.includes(version.status)&&!version.expertMark&&!version.headMark&&!version.route;
 function upgradeForms(item){
  auditPurpose(item);
  const current=latest(item);
- if(!current||isUnsignedDraft(current)){
-  const order=ensureDemoApprovalOrder(item);
-  if(order&&current&&!current.sources.some(isApprovalOrder)){
-   current.sources.push(clone(order));
-  }
-  if(current&&item.level===3&&hasDocumentDecisions(current)){
+ if(current&&isUnsignedDraft(current)&&item.level===3){
+  // Filter the draft snapshot independently of the incoming documents to retain version checks.
+  const sources=expertiseDocuments({level:3,documents:current.sources});
+  if(hasDocumentDecisions(current)){
+   Object.assign(current.values,reviewForSources(current,sources,current.values));
    current.formVersion=DOCUMENT_DECISION_VERSION;
-   Object.assign(current.values,reviewValues(current));
   }
+  current.sources=sources;
+  if(current.returnedDocument&&!sources.some(d=>d.id===current.returnedDocument.id))delete current.returnedDocument;
  }
  if(current&&([...DRAFTS,'Подписан'].includes(current.status)||isInReview(current))){
   if(!HEADS.includes(current.head))current.head=item.head;
@@ -193,18 +183,19 @@ const event = (item, text, detail, actor, now) => {
  const e={time:now,action:text,detail:detail||'',author:actor};
  item.history.unshift(e); if(latest(item)) latest(item).history.unshift(clone(e));
 };
+// Keep decisions and remarks attached to the same document revision, even after reordering or removal.
+function reviewForSources(previous,sources,values){
+ const reviewed=new Map(hasDocumentDecisions(previous)?previous.sources.map((doc,index)=>[JSON.stringify(documentRevision(doc)),index]):[]);
+ const indices=sources.map(doc=>reviewed.get(JSON.stringify(documentRevision(doc))));
+ return reviewValues({sources,formVersion:DOCUMENT_DECISION_VERSION},{
+  documentDecisions:indices.map(index=>documentDecision(values,index)),
+  documentRemarks:indices.map(index=>documentRemark(values,index))
+ });
+}
 function revision(item,values,actor,now,status='Открыто'){
- if(DRAFTS.includes(status))ensureDemoApprovalOrder(item);
+ item.documents=expertiseDocuments(item);
  const previous=latest(item),sources=clone(item.documents),nextValues=registryValues(auditPurpose(item),values);
- if(item.level===3){
-  // Retain the decision and remarks only for the same source revision.
-  const reviewed=new Map(hasDocumentDecisions(previous)?previous.sources.map((doc,index)=>[JSON.stringify(documentRevision(doc)),index]):[]);
-  const indices=sources.map(doc=>reviewed.get(JSON.stringify(documentRevision(doc))));
-  Object.assign(nextValues,reviewValues({sources,formVersion:DOCUMENT_DECISION_VERSION},{
-   documentDecisions:indices.map(index=>documentDecision(values,index)),
-   documentRemarks:indices.map(index=>documentRemark(values,index))
-  }));
- }
+ if(item.level===3)Object.assign(nextValues,reviewForSources(previous,sources,values));
  return {
   number:(previous?.number||0)+1,status,formVersion:item.level===3?DOCUMENT_DECISION_VERSION:2,
   values:nextValues,owner:actor,head:headOf(item),createdAt:now,sources,
@@ -213,7 +204,10 @@ function revision(item,values,actor,now,status='Открыто'){
 }
 export function migrateRecords(input) {
  return clone(input).filter(item=>[2,3].includes(Number(item.level))).map(item=>{
-  item.level=Number(item.level); item.documents=expertiseDocuments(item);
+  item.level=Number(item.level);
+  // A submitted or approved edition retains the exact set reviewed at that time.
+  const current=latest(item);
+  if(!current||isUnsignedDraft(current))item.documents=expertiseDocuments(item);
   item.head=headOf(item); item.history ||= []; item.versions ||= []; item.documents.forEach(doc=>{doc.history ||= [];});
   if([1,2].includes(item.vga?.schemaVersion)) return upgradeForms(item);
   auditPurpose(item);
@@ -250,6 +244,10 @@ function normalizeObjectName(name){return String(name||'').toLocaleLowerCase('ru
 export const removeRequestedDemoTasks = records => records.filter(item=>!retiredDemoObjects.has(normalizeObjectName(item.name)));
 export function alignValues(values) {
  const next=clone(values), decision=next.conclusion.decision;
+ for(const row of next.registryAssessments||[]){
+  delete row.category;
+  if(!requiresKind(row))delete row.kind;
+ }
  if(decision==='Без замечаний'){next.requirementRemarks.present=false;next.remarks=[];}
  if(decision==='С замечаниями')next.requirementRemarks.present=true;
  return next;
@@ -274,6 +272,12 @@ export function errorsFor(item,values=latest(item)?.values) {
   if(section.view || section.key==='corrections')continue;
   const rows=section.collection?(values[section.key]||[]):[values[section.key]||{}];
   if(section.minRows&&rows.length<section.minRows)errors.push({path:section.key,message:'Добавьте хотя бы одну оценку по реестру.'});
+  if(section.key==='registryAssessments'){
+   rows.forEach((row,index)=>{
+    for(const e of registryRowErrors(row))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:e.message});
+   });
+   continue;
+  }
   for(let i=0;i<rows.length;i++)for(const f of section.fields){
    if(f.hidden || f.readOnly || !f.required)continue;
    if(!fieldComplete(f,rows[i]))errors.push({path:section.key+(section.collection?'.'+i:'')+'.'+f.key,message:'Заполните «'+f.label+'».'});
@@ -284,7 +288,6 @@ export function errorsFor(item,values=latest(item)?.values) {
   const current=latest(item)?.formVersion===2,hasConclusion=[values.conclusion.textRu,values.conclusion.textKz].some(text=>String(text||'').trim());
   if(!current||!hasConclusion)errors.push(current?{path:'conclusion.text',message:'Заполните выводы и рекомендации по реестру или добавьте оценку по реестру.'}:{path:'registryAssessments',message:'Добавьте оценку по реестру или замечание к документам.'});
  }
- for(const [index,row]of (values.registryAssessments||[]).entries())for(const e of registryRowErrors(row))if(!errors.some(x=>x.path==='registryAssessments.'+index+'.'+e.key))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:e.message});
  if(values.conclusion.decision==='Без замечаний'&&(values.registryAssessments||[]).some(hasNegativeAssessment))errors.push({path:'conclusion.decision',message:'В оценке по реестру есть несоответствия. Уточните решение по выводам.'});
  if(latest(item)?.formVersion===1)for(let i=0;i<values.coverage.length;i++)for(const k of ['reimbursement','restoration','procedural']){
   const v=values.coverage[i][k];if(v!==''&&v!=null&&(!Number.isFinite(Number(v))||Number(v)<0))errors.push({path:'coverage.'+i+'.'+k,message:'Сумма должна быть неотрицательным числом.'});
@@ -406,7 +409,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
     const old=v;
     v=refreshed(item,item.assigned,now,old.values,'На доработке');
     v.attachments=clone(old.attachments);
-    if(returnedDocument)v.returnedDocument=returnedDocument;
+    if(returnedDocument&&v.sources.some(d=>d.id===returnedDocument.id))v.returnedDocument=returnedDocument;
     event(item,'Создана редакция на доработку',detail,actor,now);
    }
   }
@@ -453,7 +456,6 @@ export function createPacket(records,values,now=new Date().toISOString(),actor=H
  item.registrationYear=registrationYear||linkedCase?.registrationYear||'';
  const specs=level===2?[['report','Аудиторский отчёт','АО','Основной документ'],['register','Реестр нарушений','РН','Приложение'],['proof','Аудиторские доказательства','АД','Подтверждающие материалы']]:[['conclusion','Аудиторское заключение','АЗ','Основной документ'],['instruction','Предписание на устранение нарушений','П','Итоговый документ']];
  item.documents=specs.map(spec=>demoDocument(item,...spec));
- ensureDemoApprovalOrder(item);
  auditPurpose(item);event(item,'Задание создано вручную · демо','Юридическая экспертиза '+level,actor,now);return item;
 }
 export function groupCases(records,actor){

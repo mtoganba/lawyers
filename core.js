@@ -41,7 +41,12 @@ export function questionGroups(item) {
 export function questions(item) { return questionGroups(item).flatMap(g => g.questions); }
 export function expertiseDocuments(item) {
   if (Number(item.level) !== 3) return item.documents;
-  return item.documents.filter(doc => doc.id !== 'summary' && doc.title?.trim().toLocaleLowerCase('ru') !== 'сводный реестр нарушений');
+  return item.documents.filter(doc => {
+    const title = doc.title?.trim().toLocaleLowerCase('ru');
+    return doc.id !== 'summary' && title !== 'сводный реестр нарушений'
+      && doc.id !== 'approval-order' && title !== 'приказ об утверждении аудиторского заключения'
+      && title !== 'аудиторлық қорытындыны бекіту туралы бұйрық';
+  });
 }
 export function progress(item) {
   const list = questions(item);

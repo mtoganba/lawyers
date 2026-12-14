@@ -1,5 +1,5 @@
 import { QUALITY_FORMS } from './legal-schema-vga.js?v=registry-form-1';
-import { DECISIONS, headOf } from './legal-model.js?v=registry-form-1';
+import { headOf } from './legal-model.js?v=registry-notes-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=registry-form-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=registry-form-1';
 export function conclusionPreviewHtml(model, zoom) { return previewHtml(model, zoom).replace('width:816px;min-height:1056px;', 'width:794px;min-height:1123px;'); }
@@ -7,9 +7,8 @@ const KZ={
  quality:'Заң сараптамасы туралы мәліметтер',experts:'Тексеруді жүзеге асыратын тұлғалар',context:'Аудиторлық іс-шара туралы мәліметтер · 1, 3–8-тармақтар',requirements:'Талаптардың сақталуын бағалау · 9, 11–15-тармақтар',coverage:'10. Аудит бағдарламасы мәселелерінің қамтылуы және ашылуы',coverageSummary:'Аудит бағдарламасы мәселелерін қамту бойынша қорытындылар',conclusion:'Қорытындылар',requirementRemarks:'Талаптардың сақталуына қатысты ескертулер',remarks:'Құжаттарға ескертулер',violationsView:'Бұзушылықтар',attachments:'Қосымшалар',
  basis:'2. Заң сараптамасын жүргізу негізі',date:'Сараптаманың басталған күні',level:'Сараптама деңгейі',object:'1. Мемлекеттік аудит объектісінің атауы',legalBasis:'Аудиторлық іс-шараны жүргізудің құқықтық негіздері',purpose:'3. Аудиторлық іс-шараның мақсаты (нысанасы)',type:'4. Мемлекеттік аудит түрі',period:'5. Аудит қамтитын кезең',duration:'6. Аудиторлық іс-шараны жүргізу мерзімдері',group:'7. Мемлекеттік аудит тобының құрамы',responsible:'Аудиторлық іс-шараға жауапты тұлға',objects:'8. Аудитпен қамтылған объектілер тізбесі',
  compliance:'9. Аудиторлық іс-шараның дайындық кезеңіне қойылатын талаптардың сақталуы',formCompliance:'11. Аудиторлық құжаттардың нысаны мен құрылымының белгіленген талаптарға сәйкестігі',counter:'12. Үстеме тексеруді жүргізу негіздерінің сақталуы',timeliness:'13. Құжаттар жобаларын объект басшылығына танысуға уақтылы жіберу',measures:'14. Қаржылық бақылаудың ден қою шараларының негізділігі және уақтылығы',recognition:'15. Қаржылық бұзушылықтар сомаларын қалпына келтіру және өтеу жөніндегі шараларды растайтын құжаттарды тану',
- indicator:'Мемлекеттік аудит көрсеткіші',question:'Аудит бағдарламасы мәселесінің нөмірі және атауы',reimbursement:'Өтелуге тиіс, мың теңге',restoration:'Қалпына келтірілуге тиіс, мың теңге',procedural:'Рәсімдік бұзушылықтар, мың теңге',paragraph:'Бұзушылық тармағының нөмірі',assessment:'Мемлекеттік аудитор тұжырымдарының негізділігін бағалау',violationId:'Тізілімдегі бұзушылық',npa:'Нормативтік құқықтық актінің бабы, тармағы және тармақшасы',decision:'Тұжырымдар бойынша шешім',text:'Қорытындылар мен ұсынымдар',document:'Құжат',version:'Құжат нұсқасы',remark:'Ескерту',recommendation:'Ұсыным'
+ indicator:'Мемлекеттік аудит көрсеткіші',question:'Аудит бағдарламасы мәселесінің нөмірі және атауы',reimbursement:'Өтелуге тиіс, мың теңге',restoration:'Қалпына келтірілуге тиіс, мың теңге',procedural:'Рәсімдік бұзушылықтар, мың теңге',paragraph:'Бұзушылық тармағының нөмірі',assessment:'Мемлекеттік аудитор тұжырымдарының негізділігін бағалау',violationId:'Тізілімдегі бұзушылық',npa:'Нормативтік құқықтық актінің бабы, тармағы және тармақшасы',text:'Қорытындылар мен ұсынымдар',document:'Құжат',version:'Құжат нұсқасы',remark:'Ескерту',recommendation:'Ұсыным'
 };
-const decisionKz={'Без замечаний':'Сәйкес келеді','С замечаниями':'Ескертпелермен сәйкес келеді','Не соответствуют':'Сәйкес келмейді'};
 export const labelFor=(section,field,kz)=>kz?(KZ[field?.key||section.key]||field?.label||section.title):(field?.label||section.title);
 const fmt=x=>x?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Oral'}).format(new Date(x.includes('T')?x:x+'T12:00:00+05:00')):'—';
 export function printModel(item,version,language='ru'){
@@ -40,12 +39,11 @@ export function printModel(item,version,language='ru'){
    continue;
   }
   for(const f of section.fields){
-   if(f.hidden)continue;const values=version.values[section.key]||{};
+   if(f.hidden||f.key==='decision')continue;const values=version.values[section.key]||{};
    let value=f.type==='bilingual'?values[f.key+(kz?'Kz':'Ru')]:values[f.key];
    if(kz && section.key==='context')value=values[f.key+'Kz']||value;
    if(f.key==='basis'&&kz)value=values.basisKz||f.choices?.find(c=>c.value===value)?.kz||empty;
    if(f.key==='level')value=(kz?'Заң сараптамасы ':'Юридическая экспертиза ')+item.level;
-   if(f.key==='decision')value=(kz?decisionKz:DECISIONS)[value]||empty;
    if(f.type==='date')value=fmt(value);
    field(labelFor(section,f,kz),value);
   }

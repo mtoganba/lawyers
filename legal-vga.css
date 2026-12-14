@@ -444,12 +444,10 @@ main#main { padding:24px 25px 40px; }
 .legal-vga .registry-violation { border:1px solid #d8e0eb;border-left:4px solid #e9aa68;background:#fff;margin:18px 0 22px;padding:20px; }
 .legal-vga .registry-violation .record-top { padding-bottom:14px;border-bottom:1px solid var(--line-soft); }
 .legal-vga .registry-violation .record-top h4 { font-size:16px; }
-.legal-vga .violation-category { margin-top:8px;line-height:1.6;color:var(--muted);font-size:13px; }
 .legal-vga .registry-violation .info span { display:block;margin-bottom:6px; }
 .legal-vga .registry-violation .read-value { font-weight:500;line-height:1.6; }
 .legal-vga .source-data-note { font-size:12px;margin-top:15px; }
 #modal .row-step { line-height:1.6;margin-bottom:18px;color:var(--muted); }
-#modal .selected-category-label { display:block;line-height:1.6;color:var(--muted);margin-top:5px; }
 #modal .field-label { line-height:1.55; }
 
 /* Заключение КК: вкладки «Форма заключения / Документы на контроле» — переключатель
@@ -507,7 +505,9 @@ main#main { padding:24px 25px 40px; }
 #modal .manual-task-fields .bilingual { padding-top:16px;border-top:1px solid var(--line); }
 #modal .manual-task-fields .bilingual h4 { margin:0;font-size:15px;line-height:1.5; }
 
-/* Assessments keep their number, category and actions in the collapsed header. */
+#modal [data-field="row.kind"]:disabled { background:#f4f6f9;color:var(--muted);cursor:not-allowed;opacity:1; }
+
+/* Keep the assessment number and actions visible when collapsed. */
 .legal-vga .registry-assessment .record-top { display:flex;align-items:flex-start;gap:14px; }
 .legal-vga .registry-assessment.is-collapsed .record-top { padding-bottom:0;border-bottom:0; }
 .legal-vga .assessment-toggle { display:flex;flex:1;align-items:center;justify-content:space-between;gap:16px;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:var(--text);font:inherit;text-align:left;white-space:normal;box-shadow:none;cursor:pointer; }
@@ -515,9 +515,7 @@ main#main { padding:24px 25px 40px; }
 .legal-vga .assessment-toggle:focus-visible { outline:2px solid var(--blue);outline-offset:5px; }
 .legal-vga .assessment-toggle::after { content:'';display:block;width:8px;height:8px;flex-shrink:0;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px; }
 .legal-vga .assessment-toggle[aria-expanded='false']::after { transform:rotate(-45deg);margin-bottom:0; }
-.legal-vga .assessment-summary { display:grid;gap:6px;min-width:0; }
 .legal-vga .assessment-title { font-size:16px;font-weight:600;line-height:1.5; }
-.legal-vga .assessment-summary .violation-category { margin:0; }
 .legal-vga .registry-assessment .record-top > .action-row { flex-shrink:0;gap:6px; }
 .legal-vga .registry-assessment .assessment-body[hidden] { display:none; }
 @media(max-width:600px) {

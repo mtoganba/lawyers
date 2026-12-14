@@ -1,7 +1,7 @@
-import * as M from './legal-model.js?v=stage-assignment-2';
-import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD } from './legal-schema.js?v=document-agreement-1';
+import * as M from './legal-model.js?v=registry-notes-1';
+import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, REGISTRY_FIELDS, requiresKind } from './legal-schema.js?v=registry-notes-1';
 import { violationSource, violationAmounts, remediationTone } from './legal-violations.js?v=source-violations-1';
-import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=document-agreement-1';
+import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=registry-notes-1';
 import { conclusionPdf } from './legal-pdf.js?v=registry-form-1';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const h=(tag,attrs={},...body)=>'<'+tag+Object.entries(attrs).filter(([k,v])=>v!=null&&(v!==false||k.startsWith('aria-'))).map(([k,v])=>' '+k+(v===true&&!k.startsWith('aria-')?'':'="'+esc(v)+'"')).join('')+'>'+body.flat().join('')+'</'+tag+'>';
@@ -125,15 +125,29 @@ function fieldNode(f,values,base,editing,standalone=false){
  const value=values[f.key];
  if(locked)return h('div',{class:'info'+column},h('span',{},label),h('strong',{class:'read-value'},esc(f.type==='date'?fmt(value):f.type==='boolean'?(value?'Да':'Нет'):f.choices?.find(c=>c.value===value)?.ru||value||'—')));
  let control;
- if(f.type==='select')control=h('select',{'data-field':path,'aria-label':f.ariaLabel||f.label,'aria-required':f.required||null,'aria-invalid':error?true:null},h('option',{value:''},esc(f.placeholder||'Выберите')),f.options.map(option=>h('option',{value:option,selected:String(value)===option},esc(f.choices?.find(c=>c.value===option)?.ru||option))));
+ if(f.type==='select')control=h('select',{'data-field':path,'aria-label':f.ariaLabel||f.label,disabled:f.disabled,'aria-required':f.required||null,'aria-invalid':error?true:null},h('option',{value:''},esc(f.placeholder||'Выберите')),f.options.map(option=>h('option',{value:option,selected:String(value)===option},esc(f.choices?.find(c=>c.value===option)?.ru||option))));
  else if(f.type==='long')control=h('textarea',{'data-field':path,'aria-label':f.label,placeholder:'Добавить описание'},esc(value||''));
  else if(f.type==='boolean'){
   const decision=state.draft?.conclusion?.decision,forced=base==='requirementRemarks'&&['Без замечаний','С замечаниями'].includes(decision);
   return h('label',{class:'check-option full'},'<input type="checkbox" data-field="'+esc(path)+'" '+(value?'checked ':'')+(forced?'disabled ':'')+' aria-label="'+esc(f.label)+'">',h('span',{},label),forced?h('small',{},'Определяется решением по выводам'):'');
  }else control='<input type="'+(f.type==='date'?'date':f.type==='number'?'number':'text')+'" data-field="'+esc(path)+'" aria-label="'+esc(f.label)+'" value="'+esc(value??'')+'" '+(f.type==='number'?'min="0" step="any"':'')+'>';
- return h('label',{class:'field'+column},h('span',{class:'field-label'},label),control,f.key==='category'&&value?h('small',{class:'selected-category-label'},esc(f.choices.find(c=>c.value===value)?.ru||'')):'',f.hint?h('small',{class:'muted'},esc(f.hint)):'',error?h('span',{class:'field-error'},esc(error)):'');
+ return h('label',{class:'field'+column},h('span',{class:'field-label'},label),control,f.hint?h('small',{class:'muted'},esc(f.hint)):'',error?h('span',{class:'field-error'},esc(error)):'');
 }
-function fields(section,values,base,editing){return h('div',{class:'form-grid legal-fields'},section.fields.map(f=>fieldNode(f,values,base,editing)));}
+function assessmentField(f,values,base,editing){
+ if(!requiresKind(values)){
+  if(f.key==='kind'){
+   if(!editing)return '';
+   const placeholder=values.qualification==='correct'?'Не требуется':'Сначала выберите квалификацию';
+   return fieldNode({...f,disabled:true,required:false,placeholder},{},base,editing);
+  }
+  if(!editing&&f.key==='qualification')return fieldNode({...f,half:false},values,base,editing);
+ }
+ return fieldNode(f,values,base,editing);
+}
+function fields(section,values,base,editing){
+ const renderField=section.key==='registryAssessments'?assessmentField:fieldNode;
+ return h('div',{class:'form-grid legal-fields'},section.fields.map(f=>renderField(f,values,base,editing)));
+}
 function vgaFields(section,values,base,editing){
  const visible=section.fields.filter(f=>!f.hidden),nodes=[];
  for(let index=0;index<visible.length;index++){
@@ -164,8 +178,7 @@ function collection(section,rows,editing){
  if(!rows.length)return h('p',{class:'muted'},editing&&section.minRows?'Добавьте хотя бы одну оценку по реестру.':'Записей пока нет');
  if(section.key==='registryAssessments')return rows.map((r,index)=>{
   const i=item(),v=viewVersion(i),key='assessment-'+(r.id||'index-'+index),closed=collapsed.get(i.id+'|'+v.number)?.has(key)||false,id='record-'+section.key+'-'+index,title='Оценка №'+(index+1);
-  const category=section.fields.find(f=>f.key==='category').choices.find(c=>c.value===r.category)?.ru||'Категория не выбрана';
-  const toggle=btn('collapse-assessment',h('span',{class:'assessment-summary'},h('span',{class:'assessment-title'},esc(title)),h('span',{class:'violation-category'},esc(category))),{class:'assessment-toggle','data-key':key,'data-index':index,'aria-expanded':!closed,'aria-controls':id+'-body',title:closed?'Развернуть оценку':'Свернуть оценку'});
+  const toggle=btn('collapse-assessment',h('span',{class:'assessment-title'},esc(title)),{class:'assessment-toggle','data-key':key,'data-index':index,'aria-expanded':!closed,'aria-controls':id+'-body',title:closed?'Развернуть оценку':'Свернуть оценку'});
   const actions=editing?h('div',{class:'action-row'},btn('edit-row','Изменить',{'data-section':section.key,'data-index':index}),btn('remove-row','Удалить',{'data-section':section.key,'data-index':index})):'';
   return h('article',{class:'record-card registry-violation registry-assessment'+(closed?' is-collapsed':''),id,'aria-label':title},h('div',{class:'record-top'},toggle,actions),h('div',{id:id+'-body',class:'assessment-body',hidden:closed},fields(section,r,section.key+'.'+index,false)));
  }).join('');
@@ -270,8 +283,11 @@ function remarksPanel(i,v){
  const lead=received?'Ожидание исправлений по этому этапу завершено. Утверждённое заключение и его замечания сохранены; повторная юридическая экспертиза не проводится.':'Заключение утверждено с замечаниями. Повторная юридическая экспертиза не проводится: аудитор устраняет замечания в документах этапа новыми редакциями и продолжает процесс — ответственность за устранение на аудиторе.';
  return panel('approved-remarks','Замечания юридической экспертизы',receipt+h('p',{class:'remarks-check-lead'},lead)+documents+remarks);
 }
+function sourceDocument(i,id){
+ return i.documents.find(d=>d.id===id)||i.vga.revisions.flatMap(v=>v.sources).findLast(d=>d.id===id);
+}
 function sourceTable(i,v){
- return h('section',{class:'qc-controlled'},h('header',{class:'qc-controlled-head'},h('div',{},h('h3',{},'Документы на контроле'),h('p',{},(i.level===2?'Основной':'Заключительный')+' этап: документы, которые входят в комплект юридической экспертизы этапа.')),h('span',{class:'qc-controlled-count'},'Документов: ',h('strong',{},v.sources.length))),table(['Документ','Версия на экспертизе','Текущая версия','Статус',''],v.sources.map(d=>{const latest=i.documents.find(x=>x.id===d.id);return [h('strong',{},esc(d.title))+h('small',{},esc(d.number)),'v'+d.version+(latest.version!==d.version?h('span',{class:'qc-changed'},'есть новая версия'):''),'v'+latest.version,badge('Активный'),link(sourceUrl(i,d,d.version),'Открыть версию на экспертизе',{class:'button neutral'})];}),'qc-controlled-table'));
+ return h('section',{class:'qc-controlled'},h('header',{class:'qc-controlled-head'},h('div',{},h('h3',{},'Документы на контроле'),h('p',{},(i.level===2?'Основной':'Заключительный')+' этап: документы, которые входят в комплект юридической экспертизы этапа.')),h('span',{class:'qc-controlled-count'},'Документов: ',h('strong',{},v.sources.length))),table(['Документ','Версия на экспертизе','Текущая версия','Статус',''],v.sources.map(d=>{const latest=i.documents.find(x=>x.id===d.id);return [h('strong',{},esc(d.title))+h('small',{},esc(d.number)),'v'+d.version+(latest&&latest.version!==d.version?h('span',{class:'qc-changed'},'есть новая версия'):''),latest?'v'+latest.version:'—',badge(latest?'Активный':'В прежней редакции'),link(sourceUrl(i,d,d.version),'Открыть версию на экспертизе',{class:'button neutral'})];}),'qc-controlled-table'));
 }
 function workflowButtons(i,v){
  if(!currentView(i))return '';
@@ -344,7 +360,7 @@ function detail(i){
  main.innerHTML=h('div',{class:'legal-vga quality-document-workspace'},h('div',{class:'action-row quality-document-links'},btn('object','← К объекту юридической экспертизы'),btn('progress','Ход исполнения')),toolbar,h('div',{class:'document-title'},h('h2',{},M.isFinalDecision(i,v)?'Решение юридической экспертизы':'Юридическое заключение'),h('p',{},'Юридическая экспертиза '+i.level+' · '+(i.level===2?'Основной этап':'Заключительный этап')+' · '+esc(i.id))),body);
 }
 function renderSource(i){
- const r=route(),current=i.documents.find(d=>d.id===r.doc);
+ const r=route(),current=sourceDocument(i,r.doc);
  const version=current?.version===r.sourceVersion?current:current?.history?.find(v=>v.version===r.sourceVersion)||i.vga.revisions.flatMap(v=>v.sources).find(d=>d.id===r.doc&&d.version===r.sourceVersion);
  if(!version){unavailable();return;}
  const versions=[...(current.history||[]),current].sort((a,b)=>b.version-a.version);
@@ -526,11 +542,18 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
  const el=e.target;
- if(el.dataset.field==='row.category'&&state.row){state.row.values.category=el.value;const scroll=document.querySelector('.modal-body').scrollTop;renderRowEditor();document.querySelector('.modal-body').scrollTop=scroll;return;}
- 
+ if(el.dataset.field==='row.qualification'&&state.row?.sectionKey==='registryAssessments'){
+  const values=state.row.values;
+  values.qualification=el.value;
+  if(!requiresKind(values))delete values.kind;
+  const kind=modal.querySelector('[data-field="row.kind"]');
+  const field=REGISTRY_FIELDS.find(f=>f.key==='kind');
+  kind.closest('label').outerHTML=assessmentField(field,values,'row',true);
+  return;
+ }
  if(el.id==='actor-select'){flush();close();Object.assign(state,{actor:el.value,version:null,editing:false,draft:null,editId:null,errors:[],actionItem:null,pendingAction:null});render();return;}
  if(el.id==='document-version'){state.version=Number(el.value);state.errors=[];render();return;}
- if(el.id==='source-version'){const i=item(),d=i.documents.find(d=>d.id===route().doc);go(sourceUrl(i,d,Number(el.value)));return;}
+ if(el.id==='source-version'){const i=item(),d=sourceDocument(i,route().doc);go(sourceUrl(i,d,Number(el.value)));return;}
  if(el.dataset.field?.startsWith('documentDecisions.')&&state.draft&&canEdit(item())){
   const path=el.dataset.field,scroll=window.scrollY;
   const remarkPath='documentRemarks.'+path.split('.').at(-1)+'.text';
@@ -639,7 +662,10 @@ document.addEventListener('click',async e=>{
    const row=state.row;if(!row)return;
    const section=M.schemaFor(scope.level,viewVersion(scope)).sections.find(s=>s.key===row.sectionKey);
    if(row.sectionKey==='registryAssessments'){const errors=M.registryRowErrors(row.values);if(errors.length){notify(errors[0].message);return;}}
-   const missing=section.fields.find(f=>f.required&&!f.hidden&&!M.fieldComplete(f,row.values));if(missing){notify('Заполните «'+missing.label+'».');return;}
+   else{
+    const missing=section.fields.find(f=>f.required&&!f.hidden&&!M.fieldComplete(f,row.values));
+    if(missing){notify('Заполните «'+missing.label+'».');return;}
+   }
    if(row.sectionKey==='coverage'&&['reimbursement','restoration','procedural'].some(k=>Number(row.values[k])<0)){notify('Суммы не могут быть отрицательными.');return;}
    if(row.index==null)state.draft[row.sectionKey].push(row.values);else state.draft[row.sectionKey][row.index]=row.values;
    if(row.sectionKey==='registryAssessments'&&state.errors.length)state.errors=M.errorsFor(scope,state.draft);
@@ -692,7 +718,7 @@ document.addEventListener('click',async e=>{
    const f=viewVersion(scope).attachments[Number(button.dataset.index)];if(f?.data){const a=document.createElement('a');a.href=f.data;a.download=f.name;a.click();}return;
   }
   if(name==='remove-attachment'){replace(M.action(scope,'remove-attachment',state.actor,{index:Number(button.dataset.index)}));render();return;}
-  if(name==='source-download'){const r=route(),d=scope.documents.find(d=>d.id===r.doc),v=d.version===r.sourceVersion?d:d.history.find(v=>v.version===r.sourceVersion);if(v)download(v.title+'-v'+v.version+'.txt',document.querySelector('.source-document').innerText);return;}
+  if(name==='source-download'){const r=route(),d=sourceDocument(scope,r.doc),v=d.version===r.sourceVersion?d:d.history?.find(v=>v.version===r.sourceVersion)||scope.vga.revisions.flatMap(v=>v.sources).find(x=>x.id===r.doc&&x.version===r.sourceVersion);if(v)download(v.title+'-v'+v.version+'.txt',document.querySelector('.source-document').innerText);return;}
   if(name==='violation-example'){const key=sourceViolationKey(scope,viewVersion(scope));if(violationExamples.has(key))violationExamples.delete(key);else violationExamples.add(key);render();return;}
   if(name==='violation'||name==='violation-language'){openViolation(scope,Number(button.dataset.index),button.dataset.language==='Kz'?'Kz':'Ru');return;}
   if(name==='violation-file'){
