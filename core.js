@@ -4,6 +4,21 @@ export const ANSWERS = { yes: 'Соответствует', issue: 'Есть з�
 export const DIRECTIONS = { budget: 'Бюджетное законодательство', accounting: 'Бухгалтерский учёт' };
 export const OUTCOMES = { clear: 'Без замечаний', remarks: 'С замечаниями', revised: 'Замечания устранены' };
 
+// Saved links use the original id, including the year in older records.
+const casePattern = /^ЮЭ-(?:\d{4}-)?0*(\d+)$/iu;
+export function caseNumber(id) {
+  return id.replace(casePattern, 'ЮЭ-$1');
+}
+
+export function nextCaseNumber(records) {
+  let last = 0;
+  for (const { id } of records) {
+    const match = casePattern.exec(id);
+    if (match) last = Math.max(last, Number(match[1]));
+  }
+  return 'ЮЭ-' + (last + 1);
+}
+
 const common = [
   { id: 'scope', title: 'Применимость правовой нормы', text: 'Указанная норма относится к рассматриваемым обстоятельствам и предмету аудита.' },
   { id: 'edition', title: 'Редакция законодательства', text: 'Учтена редакция правовой нормы, действовавшая на дату рассматриваемого события.' },
@@ -108,7 +123,7 @@ export function seedData() {
     ['0007', 2, 'completed', 'ГУ «Учебный центр инфраструктуры»', '000000001007', '30101-26-00009-ЭА', '2026-11-20', '2026-11-25', STAFF[0], []]
   ];
   return rows.map(([num, level, status, name, bin, event, received, due, assigned, dirs]) => {
-    const id = `ЮЭ-2026-${num}`;
+    const id = 'ЮЭ-' + Number(num);
     const specs = level === 2 ? [['report', 'Аудиторский отчёт', `АО-${event}`, 'Основной документ'], ['register', 'Реестр нарушений', `РН-${event}`, 'Приложение'], ['proof', 'Аудиторские доказательства', `${event}/02`, 'Подтверждающие материалы']] : [['conclusion', 'Аудиторское заключение', `АЗ-${event}`, 'Основной документ'], ['instruction', 'Предписание на устранение нарушений', `П-${event}`, 'Итоговый документ']];
     const item = { id, level, status, name, bin, event, received, due, assigned, directions: dirs, iteration: 1, auditor: 'Жукенов Каримжан Амангельдыевич', assessments: {}, result: { outcome: '', text: '', textKz: '', attachments: [] }, documents: specs.map(([docId, title, number, kind]) => ({ id: docId, title, number, kind, version: 1, date: received })), history: [{ time: `${received}T09:00:00+05:00`, action: 'Комплект поступил на юридическую экспертизу', detail: `Основных документов: ${specs.length}`, author: 'ВГА · демонстрация' }], versions: [] };
     if (status !== 'new') item.history.unshift({ time: `${received}T10:15:00+05:00`, action: 'Назначен исполнитель', detail: assigned, author: 'Руководитель правового подразделения' });

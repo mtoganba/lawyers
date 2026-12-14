@@ -1,4 +1,4 @@
-import { STAFF, progress, completionErrors, seedData } from './core.js?v=no-final-summary-1';
+import { STAFF, progress, completionErrors, seedData, nextCaseNumber } from './core.js?v=case-number-1';
 
 export const DEFAULT_HEAD = 'Ахметова Алия Маратовна';
 export const ACTORS = [
@@ -65,9 +65,8 @@ export function newPacket(records, values, now = new Date().toISOString()) {
   if (![2, 3].includes(level) || !values.name?.trim() || !/^\d{12}$/.test(values.bin) || !values.event?.trim()) throw new Error('Укажите уровень, наименование, БИН из 12 цифр и номер мероприятия.');
   if (records.some(item => objectKey(item) === objectKey(values) && item.level === level)) throw new Error('Комплект этого этапа уже есть у объекта. Откройте существующую экспертизу.');
   const template = structuredClone(seedData().find(item => item.level === level));
-  const num = Math.max(12, ...records.map(item => Number(item.id.split('-').at(-1))).filter(Number.isFinite)) + 1;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Oral' }).format(new Date(now));
-  Object.assign(template, { id: `ЮЭ-2026-${String(num).padStart(4, '0')}`, name: values.name.trim(), bin: values.bin, event: values.event.trim(), purpose: values.purpose || '', head: values.head || DEFAULT_HEAD, level, status: 'new', assigned: '', received: today, due: '', directions: [], assessments: {}, result: { outcome: '', text: '', textKz: '', attachments: [] }, versions: [], iteration: 1, conclusionCreated: false, history: [{ time: now, action: 'Комплект поступил на юридическую экспертизу', detail: `Юридическая экспертиза ${level} · демонстрация передачи из ВГА`, author: 'ВГА · демонстрация' }] });
+  Object.assign(template, { id: nextCaseNumber(records), name: values.name.trim(), bin: values.bin, event: values.event.trim(), purpose: values.purpose || '', head: values.head || DEFAULT_HEAD, level, status: 'new', assigned: '', received: today, due: '', directions: [], assessments: {}, result: { outcome: '', text: '', textKz: '', attachments: [] }, versions: [], iteration: 1, conclusionCreated: false, history: [{ time: now, action: 'Комплект поступил на юридическую экспертизу', detail: `Юридическая экспертиза ${level} · демонстрация передачи из ВГА`, author: 'ВГА · демонстрация' }] });
   template.documents = template.documents.map(doc => ({ ...doc, number: doc.number.replace(/30101-26-[^\s]+/, template.event), date: today, version: 1 }));
   delete template.completedAt;
   return template;

@@ -1,4 +1,5 @@
-import { STAFF, expertiseDocuments } from './core.js?v=registry-notes-1';
+import { STAFF, expertiseDocuments, caseNumber, nextCaseNumber } from './core.js?v=case-number-1';
+export { caseNumber };
 import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, requiresKind, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=registry-notes-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField };
 export const HEAD = 'Ахметова Алия Маратовна';
@@ -446,8 +447,7 @@ export function createPacket(records,values,now=new Date().toISOString(),actor=H
  assert(!authorityCode||/^\d{5}$/.test(authorityCode),'Укажите код органа СУР/ФК из пяти цифр.');
  assert(!evgaCaseNumber||/^\d+$/.test(evgaCaseNumber),'Укажите порядковый номер дела ЭВГА цифрами.');
  assert(!registrationYear||/^[1-9]\d{3}$/.test(registrationYear),'Укажите год по утверждённому перечню четырьмя цифрами.');
- const n=Math.max(12,...records.map(x=>Number(x.id.split('-').at(-1))||0))+1;
- const item={id:'ЮЭ-'+now.slice(0,4)+'-'+String(n).padStart(4,'0'),name,nameKz:String(values.nameKz||'').trim(),bin,event:auditEvent,purpose:String(values.purpose||'').trim(),purposeKz:String(values.purposeKz||'').trim(),purposeDemo:false,level,assigned:'',head:actor,status:'new',received:now.slice(0,10),origin:'manual-demo',directions:[],iteration:1,auditor:'Аудитор · демо',auditGroup:[],programQuestions:[],violations:[],history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false,vga:{schemaVersion:2,revisions:[],archivedConclusions:[],declined:null}};
+ const item={id:nextCaseNumber(records),name,nameKz:String(values.nameKz||'').trim(),bin,event:auditEvent,purpose:String(values.purpose||'').trim(),purposeKz:String(values.purposeKz||'').trim(),purposeDemo:false,level,assigned:'',head:actor,status:'new',received:now.slice(0,10),origin:'manual-demo',directions:[],iteration:1,auditor:'Аудитор · демо',auditGroup:[],programQuestions:[],violations:[],history:[],versions:[],assessments:{},result:{outcome:'',text:'',textKz:'',attachments:[]},conclusionCreated:false,vga:{schemaVersion:2,revisions:[],archivedConclusions:[],declined:null}};
  Object.assign(item,{auditType,checkType,electronic:electronic===true||electronic==='true'});
  const linkedCase=records.find(record=>record.bin===bin&&record.event.trim()===auditEvent);
  const registration=auditRegistration(linkedCase||item);
@@ -489,6 +489,6 @@ export function queue(records,actor){
 export const inTab=(row,tab)=>tab==='all'||tab==='mine'&&row.mine||tab==='legal'&&row.tone==='working'||tab==='auditor'&&row.tone==='waiting';
 export function search(row,query){
  const norm=x=>String(x).toLocaleLowerCase('ru').replaceAll('ё','е');
- const words=norm(query).trim().split(/\s+/).filter(Boolean),hay=norm([row.name,row.nameKz,row.bin,row.event,row.responsible,row.step,...Object.values(row.stages).map(x=>x.id)].join(' '));
- return words.every(w=>hay.includes(w));
+ const words=norm(query).trim().split(/\s+/).filter(Boolean),hay=norm([row.name,row.nameKz,row.bin,row.event,row.responsible,row.step,...Object.values(row.stages).map(x=>caseNumber(x.id))].join(' '));
+ return words.every(w=>hay.includes(norm(caseNumber(w))));
 }

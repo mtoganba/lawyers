@@ -1,7 +1,7 @@
-import * as M from './legal-model.js?v=registry-notes-1';
+import * as M from './legal-model.js?v=case-number-1';
 import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, REGISTRY_FIELDS, requiresKind } from './legal-schema.js?v=registry-notes-1';
 import { violationSource, violationAmounts, remediationTone } from './legal-violations.js?v=source-violations-1';
-import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=registry-notes-1';
+import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=case-number-1';
 import { conclusionPdf } from './legal-pdf.js?v=registry-form-1';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const h=(tag,attrs={},...body)=>'<'+tag+Object.entries(attrs).filter(([k,v])=>v!=null&&(v!==false||k.startsWith('aria-'))).map(([k,v])=>' '+k+(v===true&&!k.startsWith('aria-')?'':'="'+esc(v)+'"')).join('')+'>'+body.flat().join('')+'</'+tag+'>';
@@ -81,7 +81,7 @@ function unavailable(){main.innerHTML=h('section',{class:'panel quality-empty-st
 function registry(){
  const rows=M.queue(records,state.actor),visible=rows.filter(r=>M.inTab(r,state.tab)&&M.search(r,state.search)),tab=M.TABS[state.tab];
  const tabs=Object.entries(M.TABS).map(([key,t])=>btn('tab',esc(t.title)+h('span',{class:'quality-tab-count'},rows.filter(r=>M.inTab(r,key)).length),{role:'tab','aria-selected':state.tab===key,class:state.tab===key?'active':'','data-tab':key})).join('');
- const filter=h('section',{class:'panel quality-filters','aria-label':'Поиск и фильтры'},h('div',{class:'quality-filter-row'},h('div',{class:'quality-tabs',role:'tablist','aria-label':'Объекты юридической экспертизы'},tabs),h('label',{class:'quality-search'},'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>','<input id="registry-search" aria-label="Поиск объекта" placeholder="Наименование, БИН или номер мероприятия" value="'+esc(state.search)+'">')),h('div',{class:'quality-filter-summary'},h('span',{},esc(tab.description)),h('span',{role:'status','aria-live':'polite'},'Найдено: ',h('strong',{},visible.length))));
+ const filter=h('section',{class:'panel quality-filters','aria-label':'Поиск и фильтры'},h('div',{class:'quality-filter-row'},h('div',{class:'quality-tabs',role:'tablist','aria-label':'Объекты юридической экспертизы'},tabs),h('label',{class:'quality-search'},'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>','<input id="registry-search" aria-label="Поиск объекта" placeholder="Наименование, БИН, № дела или мероприятия" value="'+esc(state.search)+'">')),h('div',{class:'quality-filter-summary'},h('span',{},esc(tab.description)),h('span',{role:'status','aria-live':'polite'},'Найдено: ',h('strong',{},visible.length))));
  const body=visible.length?table(['Объект аудита','Этап','Следующий шаг','Ответственный','Действие'],visible.map(r=>[
   link(objectUrl(r),r.name,{class:'quality-object-link'})+h('small',{},esc(r.event)+' · БИН '+esc(r.bin)),
   h('strong',{},'Юридическая экспертиза '+r.level)+h('small',{},r.level===2?'Основной этап':'Заключительный этап'),
@@ -96,7 +96,7 @@ function stage(o,level){
  const action=i&&!declined?(v?link(reviewUrl(i),M.isFinalDecision(i,v)?'Открыть решение':'Открыть заключение',{class:'button neutral'}):i.assigned===state.actor?btn('create',M.isFinalDecision(i)?'Создать решение':'Создать заключение',{'data-item':i.id},true):''):'';
  const docs=i?h('details',{class:'qc-sources'},h('summary',{},i.documents.length+' '+(i.documents.length===1?'документ':i.documents.length<5?'документа':'документов')),h('ul',{},i.documents.map(d=>h('li',{},link(sourceUrl(i,d,d.version),d.title),h('span',{},'v'+d.version))))):h('strong',{class:'qc-empty'},'Пока нет');
  const canReplaceHead=head&&!declined&&M.HEADS.some(name=>name!==M.headOf(i));
- const facts=(i?fact('Дело юридической экспертизы','№ '+i.id):'')+h('div',{class:'qc-fact'},h('span',{},'Руководитель юридической экспертизы'),h('strong',{},esc(i?M.headOf(i):'Не назначен')),canReplaceHead?btn('show-head','Изменить',{class:'qc-link','data-item':i.id}):'')+fact('Ответственный юрист',i?.assigned||'Не назначен')+h('div',{class:'qc-fact'},h('span',{},'Документы этапа'),docs)+(declined?fact('Юридическая экспертиза отклонена · '+fullDate(declined.at)+' · '+declined.by,declined.reason,true):'');
+ const facts=(i?fact('Дело юридической экспертизы','№ '+M.caseNumber(i.id)):'')+h('div',{class:'qc-fact'},h('span',{},'Руководитель юридической экспертизы'),h('strong',{},esc(i?M.headOf(i):'Не назначен')),canReplaceHead?btn('show-head','Изменить',{class:'qc-link','data-item':i.id}):'')+fact('Ответственный юрист',i?.assigned||'Не назначен')+h('div',{class:'qc-fact'},h('span',{},'Документы этапа'),docs)+(declined?fact('Юридическая экспертиза отклонена · '+fullDate(declined.at)+' · '+declined.by,declined.reason,true):'');
  let assign='';
  if(head&&!declined){
   const select=h('select',{name:'expert',class:'select','aria-label':(i.assigned?'Новый юрист':'Юрист')+' — юридическая экспертиза '+level},h('option',{value:''},i.assigned?'Новый юрист: не выбран':'Юрист: не выбран'),M.ACTORS.filter(a=>a.role==='Юрист'&&a.name!==i.assigned).map(a=>h('option',{value:a.name},esc(a.name))));
@@ -357,7 +357,7 @@ function detail(i){
  const toolbar=h('div',{class:'page-toolbar evga-document-toolbar'},tabs,h('div',{class:'document-view-actions'},btn('view',view==='print'?'Электронная форма':'Печатная форма',{'data-view':view==='print'?'form':'print'}),btn('print','Печать'),badge(M.documentStatus(i,v),Boolean(v.headMark||i.level===2&&v.expertMark))),h('div',{class:'action-row'},workflowButtons(i,v)),h('div',{class:'document-version-actions'},selector));
  const error=state.errors.length?h('div',{class:'error-box',role:'alert',tabindex:-1},h('strong',{},'Проверьте заполнение'),h('ul',{},state.errors.map(e=>h('li',{},esc(e.message))))):'';
  const body=view==='print'?printView(i,v):view==='sources'?sourceTable(i,v):h('div',{class:'document-layout'},h('div',{class:'document-main'},error,M.sourceChanged(i)&&!M.hasRemarks(i)?h('p',{class:'workflow-note',role:'status'},i.level===3?'Комплект изменился. Для согласования нужна редакция решения с актуальными версиями документов.':'Комплект изменился: в заключении сохранены прежние версии. Для подписания нужна актуальная редакция.'):'',formPanel(i,v)),h('aside',{class:'document-sidebar','aria-label':'Сведения, навигация и участники документа',tabindex:0},summary(i,v)));
- main.innerHTML=h('div',{class:'legal-vga quality-document-workspace'},h('div',{class:'action-row quality-document-links'},btn('object','← К объекту юридической экспертизы'),btn('progress','Ход исполнения')),toolbar,h('div',{class:'document-title'},h('h2',{},M.isFinalDecision(i,v)?'Решение юридической экспертизы':'Юридическое заключение'),h('p',{},'Юридическая экспертиза '+i.level+' · '+(i.level===2?'Основной этап':'Заключительный этап')+' · '+esc(i.id))),body);
+ main.innerHTML=h('div',{class:'legal-vga quality-document-workspace'},h('div',{class:'action-row quality-document-links'},btn('object','← К объекту юридической экспертизы'),btn('progress','Ход исполнения')),toolbar,h('div',{class:'document-title'},h('h2',{},M.isFinalDecision(i,v)?'Решение юридической экспертизы':'Юридическое заключение'),h('p',{},'Юридическая экспертиза '+i.level+' · '+(i.level===2?'Основной этап':'Заключительный этап')+' · '+esc(M.caseNumber(i.id)))),body);
 }
 function renderSource(i){
  const r=route(),current=sourceDocument(i,r.doc);
@@ -499,7 +499,7 @@ function exportRegistry(){
  const allowed=M.visible(records,state.actor),rows=M.queue(records,state.actor).filter(r=>M.inTab(r,state.tab)&&M.search(r,state.search));
  const ids=new Set(rows.flatMap(r=>Object.values(r.stages).map(i=>i.id)));
  const quote=x=>'"'+String(x??'').replaceAll('"','""')+'"';
- const csv=[['Номер экспертизы','Объект','БИН','Мероприятие','Уровень','Статус','Исполнитель'],...allowed.filter(i=>ids.has(i.id)).map(i=>[i.id,i.name,i.bin,i.event,'Юридическая экспертиза '+i.level,M.documentStatus(i)||'Новая',i.assigned])];
+ const csv=[['Номер дела','Объект','БИН','Мероприятие','Уровень','Статус','Исполнитель'],...allowed.filter(i=>ids.has(i.id)).map(i=>[M.caseNumber(i.id),i.name,i.bin,i.event,'Юридическая экспертиза '+i.level,M.documentStatus(i)||'Новая',i.assigned])];
  download('Реестр-юридической-экспертизы.csv','\uFEFF'+csv.map(r=>r.map(quote).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
 async function word(){
@@ -511,15 +511,26 @@ function updateAssignment(form){
  if(reason){reason.hidden=!selected;form.elements.reason.disabled=!selected;form.elements.reason.required=selected;}
  form.querySelector('button[type="submit"]').disabled=!selected||Boolean(reason&&!form.elements.reason.value.trim());
 }
-document.addEventListener('submit',e=>{
+document.addEventListener('submit',async e=>{
  const taskForm=e.target.closest('[data-manual-task-form]');
  if(taskForm){
   e.preventDefault();if(!M.isHead(records,state.actor))return;
   try{
    const values=Object.fromEntries(new FormData(taskForm));
    if(!values.purpose?.trim())throw Error('Укажите цель (предмет) аудита на русском языке.');
-   const next=M.createPacket(records,values,new Date().toISOString(),state.actor);
-   records.unshift(next);persist();close();go(objectUrl(next));notify('Демонстрационное задание создано. Назначьте ответственного юриста.');
+   const actor=state.actor;
+   const create=()=>{
+    // Read and allocate together so two open tabs cannot issue the same case number.
+    const saved=JSON.parse(localStorage.getItem(KEY)||'null');
+    const current=Array.isArray(saved)?saved:records;
+    const next=M.createPacket(current,values,new Date().toISOString(),actor);
+    const updated=[next,...current];
+    localStorage.setItem(KEY,JSON.stringify(updated));
+    records=updated;
+    return next;
+   };
+   const next=navigator.locks?await navigator.locks.request(KEY,create):create();
+   close();go(objectUrl(next));notify('Демонстрационное задание создано. Назначьте ответственного юриста.');
   }catch(error){notify(error.message);}
   return;
  }

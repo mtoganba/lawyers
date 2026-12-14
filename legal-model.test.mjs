@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seedData, STAFF } from './core.js';
 import * as M from './legal-model.js';
-import { printModel, conclusionWord, conclusionPreviewHtml } from './legal-print.js';
+import { printModel, conclusionWord, conclusionPreviewHtml, conclusionFilename } from './legal-print.js';
 import { inflateRawSync } from 'node:zlib';
 import { DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, registryRowErrors, requiresKind } from './legal-schema.js';
 function wordXml(bytes){
@@ -23,6 +23,28 @@ function wordXml(bytes){
 }
 const T='2026-12-02T05:00:00.000Z';
 const packet=(level=2)=>M.createPacket([],{name:'Тестовый объект',bin:'000000001008',event:'ТЕСТ-'+level,level},T);
+test('дела получают сквозные номера ЮЭ с единицы на обоих этапах, включая смену года',()=>{
+ const first=packet(2);
+ const second=M.createPacket([first],{...first,level:3},'2027-01-04T08:00:00.000Z');
+ assert.equal(first.id,'ЮЭ-1');
+ assert.equal(second.id,'ЮЭ-2');
+ assert.equal(first.evgaCaseNumber,second.evgaCaseNumber);
+ const old={...first,id:'ЮЭ-2026-0013'};
+ const next=M.createPacket([old,second],{...first,event:'Другое мероприятие'},T);
+ assert.equal(next.id,'ЮЭ-14');
+ assert.equal(M.createPacket([{...old,id:'ЮЭ-9999'}],{...next,event:'Пятое'},T).id,'ЮЭ-10000');
+});
+test('исходные ссылки сохраняются, старый и короткий номера доступны в поиске',()=>{
+ const old={...packet(),id:'ЮЭ-2026-0013'};
+ const [item]=M.migrateRecords([old]);
+ const [row]=M.queue([item],M.HEAD);
+ assert.equal(item.id,old.id);
+ assert.equal(row.id,old.id);
+ assert.equal(M.caseNumber(item.id),'ЮЭ-13');
+ assert.ok(M.search(row,'юэ-13'));
+ assert.ok(M.search(row,old.id));
+ assert.equal(M.search(row,'ЮЭ-2'),false);
+});
 test('новый реестр пуст, адресная очистка удаляет задания шести объектов на обоих этапах и сохраняет другие дела',()=>{
  assert.deepEqual(M.initialRecords(),[]);
  const old=seedData(),extra={...old[0],id:'ЮЭ-2026-0099',name:'Другой объект'},sameObjectStage3={...old[0],id:'ЮЭ-2026-0100',level:3};
@@ -88,6 +110,25 @@ function legacySigned(item){
  version.expertMark={by:STAFF[0],at:T,mode:'demo'};
  return previous;
 }
+test('Word, предпросмотр и имена файлов на обоих этапах используют короткий номер без изменения ЮЗ',async()=>{
+ for(const level of [2,3]){
+  const approved=M.action(routed(level),'approve',M.HEAD,{},T);
+  approved.id='ЮЭ-2026-0013';
+  const version=M.latest(approved),registration=version.registrationNumber;
+  for(const language of ['ru','kz']){
+   const model=printModel(approved,version,language);
+   assert.equal(model.id,'ЮЭ-13');
+   assert.ok(conclusionFilename(model).includes('ЮЭ-13'));
+   for(const text of [conclusionPreviewHtml(model,100),wordXml(await (await conclusionWord(model)).arrayBuffer())]){
+    assert.ok(text.includes('ЮЭ-13'));
+    assert.ok(!text.includes(approved.id));
+    assert.ok(text.includes(registration));
+   }
+  }
+  assert.equal(approved.id,'ЮЭ-2026-0013');
+  assert.equal(version.registrationNumber,registration);
+ }
+});
 test('утверждение присваивает сквозные номера ЮЗ обоим этапам по реквизитам дела ЭВГА',()=>{
  const values={name:'Тестовый объект',bin:'000000001008',event:'30101-26-24885-ТА'};
  const pending=routed(2,false,M.createPacket([],{...values,level:2},T));

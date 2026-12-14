@@ -1,5 +1,5 @@
 import { requiresKind, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=registry-notes-1';
-import { documentRemark } from './legal-model.js?v=registry-notes-1';
+import { caseNumber, documentRemark } from './legal-model.js?v=case-number-1';
 import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-notes-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
@@ -113,7 +113,7 @@ function buildPrintModel(item,version,language){
 }
 
 export function printModel(item,version,language='ru'){
- const model=buildPrintModel(item,version,language);
+ const model=buildPrintModel({...item,id:caseNumber(item.id)},version,language);
  if(version.registrationNumber){
   const titleIndex=model.blocks.findIndex(block=>block.style==='Title');
   const label=language==='kz'?'Тіркеу нөмірі':'Регистрационный номер';
