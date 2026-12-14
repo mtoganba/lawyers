@@ -1,7 +1,7 @@
 import { STAFF, expertiseDocuments, caseNumber, nextCaseNumber } from './core.js?v=case-number-1';
 export { caseNumber };
-import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, languageSuffix, registryRowErrors, requiresKind, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=case-language-1';
-export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasDocumentDecisions, documentDecisionField };
+import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, REGISTRY_DECISION_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, languageSuffix, registryRowErrors, requiresKind, hasNegativeAssessment, hasRegistryDecisions, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=assessment-decision-1';
+export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasRegistryDecisions, hasDocumentDecisions, documentDecisionField };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD];
 export const ACTORS = [...HEADS.map(name => ({ name, role: 'Руководитель юридической экспертизы' })), ...STAFF.map(name => ({ name, role: 'Юрист' }))];
@@ -106,11 +106,22 @@ export function vgaAgreementResult(item,version=latest(item)){
   }))
  };
 }
+export const assessmentHasRemarks=row=>row.decision==='С замечаниями'||row.decision==='Не соответствуют';
+export const assessmentLabel=(item,row)=>choiceLabel(REGISTRY_DECISION_FIELD,row.decision,caseLanguage(item));
+export function assessmentSummary(item,version=latest(item)){
+ if(!hasRegistryDecisions(version))return DECISIONS[version?.values.conclusion?.decision]||'';
+ const rows=version.values.registryAssessments;
+ return REGISTRY_DECISION_FIELD.options.map(decision=>{
+  const count=rows.filter(row=>row.decision===decision).length;
+  return count?assessmentLabel(item,{decision})+' — '+count:'';
+ }).filter(Boolean).join(' · ');
+}
 export function hasRemarks(item){
  const version=latest(item);
- return version?.status==='Активный'&&(hasDocumentDecisions(version)
-  ? hasDocumentRemarks(version)
-  : version.values.conclusion.decision!=='Без замечаний');
+ if(version?.status!=='Активный')return false;
+ if(hasRegistryDecisions(version))return version.values.registryAssessments.some(assessmentHasRemarks);
+ if(hasDocumentDecisions(version))return hasDocumentRemarks(version);
+ return version.values.conclusion.decision!=='Без замечаний';
 }
 export const editable = (item, actor) => Boolean(latest(item) && DRAFTS.includes(latest(item).status) && item.assigned === actor && latest(item).owner === actor && !item.vga.declined);
 export const outsideGroup = (item, actor) => ![item.auditor, ...(item.auditGroup || [])].some(person => (typeof person === 'string' ? person : person.name) === actor);
@@ -212,7 +223,7 @@ function upgradeForms(item){
   }
  }
  for(const v of item.vga.revisions){
-  if(hasDocumentDecisions(v))continue;
+  if(hasDocumentDecisions(v)||hasRegistryDecisions(v))continue;
   const unsignedDraft=isUnsignedDraft(v);
   if(![2,3].includes(v.formVersion)&&unsignedDraft){
    if(!v.formVersion&&(v.values.quality.basis||['legalBasis','type','period','duration','group','responsible','objects'].some(k=>v.values.context?.[k])||Object.values(v.values.requirements||{}).some(Boolean)||v.values.coverage?.length||Object.values(v.values.coverageSummary||{}).some(Boolean))){
@@ -220,6 +231,8 @@ function upgradeForms(item){
    }
    v.values=registryValues(item,v.values);v.formVersion=2;
   }else if(![2,3].includes(v.formVersion))v.formVersion=1;
+  // A former overall decision is not evidence of a decision on any particular row.
+  if(item.level===2&&unsignedDraft)v.formVersion=QUALITY_FORMS[2].version;
   if(item.level===3&&unsignedDraft){
    v.formVersion=DOCUMENT_DECISION_VERSION;
    Object.assign(v.values,reviewValues(v,{}));
@@ -246,7 +259,7 @@ function revision(item,values,actor,now,status='Открыто'){
  const previous=latest(item),sources=clone(item.documents),nextValues=registryValues(auditPurpose(item),values);
  if(item.level===3)Object.assign(nextValues,reviewForSources(previous,sources,values));
  return {
-  number:(previous?.number||0)+1,status,formVersion:item.level===3?DOCUMENT_DECISION_VERSION:2,
+  number:(previous?.number||0)+1,status,formVersion:QUALITY_FORMS[item.level].version,
   values:nextValues,owner:actor,head:headOf(item),createdAt:now,sources,
   attachments:[],history:[],expertMark:null,headMark:null,route:null
  };
@@ -293,12 +306,14 @@ const retiredDemoObjects = new Set([
 function normalizeObjectName(name){return String(name||'').toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[«»„“”"']/g,'').replace(/\s+/g,' ').trim();}
 // Applied once to existing browser data; the same objects can be created manually later.
 export const removeRequestedDemoTasks = records => records.filter(item=>!retiredDemoObjects.has(normalizeObjectName(item.name)));
-export function alignValues(values) {
- const next=clone(values), decision=next.conclusion.decision;
+export function alignValues(values,version) {
+ const next=clone(values);
  for(const row of next.registryAssessments||[]){
   delete row.category;
   if(!requiresKind(row))delete row.kind;
  }
+ if(hasRegistryDecisions(version))return next;
+ const decision=next.conclusion.decision;
  if(decision==='Без замечаний'){next.requirementRemarks.present=false;next.remarks=[];}
  if(decision==='С замечаниями')next.requirementRemarks.present=true;
  return next;
@@ -325,7 +340,7 @@ export function errorsFor(item,values=latest(item)?.values) {
   if(section.minRows&&rows.length<section.minRows)errors.push({path:section.key,message:'Добавьте хотя бы одну оценку по реестру.'});
   if(section.key==='registryAssessments'){
    rows.forEach((row,index)=>{
-    for(const e of registryRowErrors(row,language))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:e.message});
+    for(const e of registryRowErrors(row,language,section.fields))errors.push({path:'registryAssessments.'+index+'.'+e.key,message:'Оценка №'+(index+1)+'. '+e.message});
    });
    continue;
   }
@@ -334,13 +349,13 @@ export function errorsFor(item,values=latest(item)?.values) {
    if(!fieldComplete(f,rows[i],language))errors.push({path:section.key+(section.collection?'.'+i:'')+'.'+f.key,message:'Заполните «'+f.label+'».'});
   }
  }
+ // Earlier aggregate fields apply only to the original VGA form, not to registry assessments.
+ if(version.formVersion!==1)return errors;
  if(!DECISIONS[values.conclusion.decision]) errors.push({path:'conclusion.decision',message:'Выберите решение по выводам.'});
- if(values.conclusion.decision==='С замечаниями' && !values.remarks.length && !values.registryAssessments?.length && !errors.some(e=>e.path==='registryAssessments')){
-  const current=latest(item)?.formVersion===2,hasConclusion=String(values.conclusion['text'+caseSuffix(item)]||'').trim();
-  if(!current||!hasConclusion)errors.push(current?{path:'conclusion.text',message:'Заполните выводы и рекомендации по реестру или добавьте оценку по реестру.'}:{path:'registryAssessments',message:'Добавьте оценку по реестру или замечание к документам.'});
+ if(values.conclusion.decision==='С замечаниями'&&!values.remarks.length&&!values.registryAssessments?.length){
+  errors.push({path:'registryAssessments',message:'Добавьте оценку по реестру или замечание к документам.'});
  }
- if(values.conclusion.decision==='Без замечаний'&&(values.registryAssessments||[]).some(hasNegativeAssessment))errors.push({path:'conclusion.decision',message:'В оценке по реестру есть несоответствия. Уточните решение по выводам.'});
- if(latest(item)?.formVersion===1)for(let i=0;i<values.coverage.length;i++)for(const k of ['reimbursement','restoration','procedural']){
+ for(let i=0;i<values.coverage.length;i++)for(const k of ['reimbursement','restoration','procedural']){
   const v=values.coverage[i][k];if(v!==''&&v!=null&&(!Number.isFinite(Number(v))||Number(v)<0))errors.push({path:'coverage.'+i+'.'+k,message:'Сумма должна быть неотрицательным числом.'});
  }
  return errors;
@@ -409,8 +424,8 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
   if(hasDocumentDecisions(v)){
    Object.assign(v.values,reviewValues(v,data.values));
   }else{
-   const values=alignValues(data.values);values.quality.level=String(item.level);
-   if([2,3].includes(v.formVersion)){values.context=clone(v.values.context);values.registryAssessments ||= [];}
+   const values=alignValues(data.values,v);values.quality.level=String(item.level);
+   if([2,3].includes(v.formVersion)||hasRegistryDecisions(v)){values.context=clone(v.values.context);values.registryAssessments ||= [];}
    v.values=values;
   }
   event(item,isFinalDecision(item)?'Сохранено решение юридической экспертизы':'Сохранены поля заключения','Версия №'+v.number,actor,now);
@@ -426,6 +441,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
    requireComplete(item);
   }else{
    assert(v?.status==='Подписан'&&v.expertMark,'Сначала подпишите заключение в демонстрационном режиме.');
+   if(hasRegistryDecisions(v))requireComplete(item);
   }
   currentSources(item);
   v.status=finalStage?'На согласовании':'На утверждении';
@@ -437,12 +453,16 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
   if(!finalStage||kind!=='return')currentSources(item);
   if(kind==='approve'){
    if(!finalStage)assert(v.expertMark,'В этой редакции отсутствует демонстрационная подпись юриста.');
-   if(finalStage&&v.formVersion===DOCUMENT_DECISION_VERSION)requireComplete(item);
+   if(hasRegistryDecisions(v)||finalStage&&v.formVersion===DOCUMENT_DECISION_VERSION)requireComplete(item);
    v.registrationNumber ||= nextRegistrationNumber(item,data.records||[],now);
    v.status='Активный';v.headMark={by:actor,at:now,mode:'demo'};v.route.status=finalStage?'Согласовано':'Утверждено';
-   const result=hasDocumentDecisions(v)
-    ? v.sources.map((doc,index)=>documentTitle(item,doc)+' — '+choiceLabel(documentDecisionField(v),documentDecision(v.values,index,v),caseLanguage(item))).join('\n')
-    : DECISIONS[v.values.conclusion.decision];
+   let result;
+   if(hasRegistryDecisions(v)){
+    const label=caseLanguage(item)==='kz'?'Бағалау':'Оценка';
+    result=v.values.registryAssessments.map((row,index)=>label+' №'+(index+1)+' — '+assessmentLabel(item,row)).join('\n');
+   }else if(hasDocumentDecisions(v)){
+    result=v.sources.map((doc,index)=>documentTitle(item,doc)+' — '+choiceLabel(documentDecisionField(v),documentDecision(v.values,index,v),caseLanguage(item))).join('\n');
+   }else result=DECISIONS[v.values.conclusion.decision];
    event(item,finalStage?DECISION_AGREED_EVENT:'Заключение утверждено · демо',result,actor,now);
   }
   else{

@@ -1,5 +1,5 @@
-import { requiresKind, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=case-language-1';
-import { auditDetails, caseLanguage, caseNumber, documentRemark, documentTitle } from './legal-model.js?v=case-language-1';
+import { requiresKind, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasRegistryDecisions, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=assessment-decision-1';
+import { auditDetails, caseLanguage, caseNumber, documentRemark, documentTitle } from './legal-model.js?v=assessment-decision-1';
 import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-notes-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
@@ -59,7 +59,7 @@ function finalDecisionModel(item,version,language){
 }
 function buildPrintModel(item,version,language){
  if(item.level===3&&(version.formVersion===3||hasDocumentDecisions(version)))return finalDecisionModel(item,version,language);
- if(version.formVersion!==2)return vgaPrintModel(item,version,language);
+ if(version.formVersion!==2&&!hasRegistryDecisions(version))return vgaPrintModel(item,version,language);
  const kz=language==='kz',empty=kz?'Толтырылмаған':'Не заполнено',v=version.values,blocks=[];
  const text=(ru,kzText)=>kz?kzText:ru;
  const languageValue=(object,key)=>String(object?.[key+(kz?'Kz':'Ru')]||'').trim()||empty;
@@ -95,7 +95,6 @@ function buildPrintModel(item,version,language){
   const note=String(row[kz?'noteKz':'noteRu']||'').trim();
   rows.push({cells:[String(index+1)+'. '+languageValue(row,'description'),qualification,lookup('legislation',row.legislation),lookup('evidence',row.evidence),row.administrative?lookup('administrative',row.administrative):'—',note]});
  }
- rows.push({cells:[full(text('ВЫВОДЫ И РЕКОМЕНДАЦИИ ПО РЕЕСТРУ:','ТІЗІЛІМ БОЙЫНША ҚОРЫТЫНДЫЛАР МЕН ҰСЫНЫМДАР:')+'\n'+languageValue(v.conclusion,'text'))]});
  blocks.push({type:'table',widths:[3560,2270,2620,2040,1950,2130],tableRows:rows,fontSize:10,padding:3,borderColor:'000000'});
  for(const [index,row]of (v.remarks||[]).filter(r=>r[kz?'remarkKz':'remarkRu']||r[kz?'recommendationKz':'recommendationRu']).entries()){
   p(text('Замечание к документам ','Құжаттарға ескерту ')+(index+1)+': '+languageValue(row,'remark'),{size:10});
