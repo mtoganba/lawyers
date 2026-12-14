@@ -383,12 +383,28 @@ test('повторная экспертиза актуального измен�
  assert.equal(M.latest(i).number,2);assert.equal(M.latest(i).sources[0].version,2);
  assert.equal(M.latest(i).values.conclusion.decision,'');assert.equal(i.vga.revisions[0].values.conclusion.textRu,'Тестовый вывод RU');
 });
-test('отклонение этапа до подписи сохраняет проект в архиве и блокирует новую работу',()=>{
- const i=M.action(draft(),'decline',M.HEAD,{reason:'Комплект направлен поздно'},T);
- assert.equal(M.latest(i),null);assert.ok(i.vga.archivedConclusions.length);
+test('руководитель не может отклонить экспертизу ни до назначения юриста, ни в ходе работы',()=>{
+ for(const level of [2,3]){
+  const task=packet(level);
+  const assigned=M.action(task,'assign',M.HEAD,{name:STAFF[0]},T);
+  for(const item of [task,assigned,draft(level)]){
+   assert.throws(()=>M.action(item,'decline',M.HEAD,{reason:'Причина'},T),/Неизвестное действие/);
+  }
+ }
+});
+test('ранее отклонённое дело сохраняет причину, архив и завершённый статус',()=>{
+ const old=draft();
+ old.status='completed';
+ old.vga.declined={at:T,by:M.HEAD,reason:'Комплект направлен поздно'};
+ old.vga.archivedConclusions.push({label:'Проект до отклонения этапа',revisions:old.vga.revisions});
+ old.vga.revisions=[];
+ const [i]=M.migrateRecords([old]);
+ assert.equal(M.latest(i),null);
+ assert.deepEqual(i.vga.archivedConclusions,old.vga.archivedConclusions);
+ assert.equal(M.step(i,2,M.HEAD).tone,'done');
+ assert.equal(M.step(i,2,M.HEAD).detail,old.vga.declined.reason);
  assert.throws(()=>M.action(i,'assign',M.HEAD,{name:STAFF[1]},T),/Назначение/);
  assert.throws(()=>M.action(i,'create',STAFF[0],{},T),/отклонён/);
- assert.throws(()=>M.action(M.action(draft(),'sign',STAFF[0],{},T),'decline',M.HEAD,{reason:'Поздно'},T),/до подписи/);
 });
 test('ролевой фильтр применяется к этапам до объединения, сохраняет завершённые собственные дела',()=>{
  const a=draft(2),b=draft(3);b.bin=a.bin;b.event=a.event;b.assigned=STAFF[1];M.latest(b).owner=STAFF[1];

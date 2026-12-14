@@ -1,4 +1,4 @@
-import * as M from './legal-model.js?v=document-agreement-1';
+import * as M from './legal-model.js?v=stage-assignment-2';
 import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD } from './legal-schema.js?v=document-agreement-1';
 import { violationSource, violationAmounts, remediationTone } from './legal-violations.js?v=source-violations-1';
 import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=document-agreement-1';
@@ -101,8 +101,7 @@ function stage(o,level){
  if(head&&!declined){
   const select=h('select',{name:'expert',class:'select','aria-label':(i.assigned?'Новый юрист':'Юрист')+' — юридическая экспертиза '+level},h('option',{value:''},i.assigned?'Новый юрист: не выбран':'Юрист: не выбран'),M.ACTORS.filter(a=>a.role==='Юрист'&&a.name!==i.assigned).map(a=>h('option',{value:a.name},esc(a.name))));
   const reason=h('label',{class:'field','data-assignment-reason':true,hidden:true},h('span',{class:'field-label'},'Причина замены юриста ',h('b',{class:'required'},'*')),'<textarea name="reason" placeholder="Укажите причину замены" disabled></textarea>');
-  const decline=!v||M.DRAFTS.includes(v.status)?btn('decline','Отклонить экспертизу',{'data-item':i.id}):'';
-  assign=h('form',{class:'qc-form','data-assignment':i.id},h('div',{class:'qc-form-row'},select,h('button',{type:'submit',class:'button '+(i.assigned?'neutral':'primary'),disabled:true},i.assigned?'Заменить юриста':'Назначить юриста'),decline),i.assigned?reason:'');
+  assign=h('form',{class:'qc-form','data-assignment':i.id},h('div',{class:'qc-form-row'},select,h('button',{type:'submit',class:'button '+(i.assigned?'neutral':'primary'),disabled:true},i.assigned?'Заменить юриста':'Назначить юриста')),i.assigned?reason:'');
  }
  const content=h('header',{class:'qc-stage-head'},h('span',{class:'qc-stage-number'},level),h('h3',{},level===2?'Основной этап':'Заключительный этап'),badge(declined?'Отклонена':M.documentStatus(i,v)||(i?'В работе':'Материалы не поступили'),Boolean(v?.headMark||level===2&&v?.expertMark)),h('p',{class:'workflow-note neutral',role:'status'},esc(s.step)),action)+h('div',{class:'quality-assignment'},h('div',{class:'qc-facts'},facts),assign,!i&&M.isHead(records,state.actor)?h('div',{class:'stage-footnote'},h('span',{},'Интеграция с ВГА пока не подключена. Создайте демонстрационное задание для этого этапа.'),btn('manual-stage','Создать задание · демо',{'data-object':o.id,'data-level':level,class:'qc-link'})):'');
  return h('section',{class:'qc-stage','aria-label':'Юридическая экспертиза '+level},content);
@@ -590,7 +589,6 @@ document.addEventListener('click',async e=>{
    document.querySelector('.modal-body').insertAdjacentHTML('beforeend',h('label',{class:'field'},h('span',{},'Причина замены ',h('b',{class:'required'},'*')),h('textarea',{id:'action-reason','aria-label':'Причина замены'},'')));return;
   }
   if(name==='confirm-head'){const pending=state.pendingAction,i=allowed(pending?.id);if(i){replace(M.action(i,'change-head',state.actor,{name:document.querySelector('#new-head').value,reason:document.querySelector('#action-reason').value}));close();render();}return;}
-  if(name==='decline'){reasonDialog('decline','Отклонить юридическую экспертизу этапа','Результат по этапу не будет сформирован. Укажите причину отклонения.',scope.id);return;}
   if(name==='confirm-reason'){
    const pending=state.pendingAction,i=allowed(pending?.id);
    if(!i)return;

@@ -345,12 +345,6 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
   assert(data.reason?.trim(),'Укажите причину замены руководителя.');
   if(v && v.status!=='Активный' && (v.expertMark||v.route)){const old=v;if(v.route)v.route.status='Заменён';v=refreshed(item,item.assigned,now,old.values);v.attachments=clone(old.attachments);}
   item.head=data.name;if(v&&v.status!=='Активный')v.head=data.name;event(item,'Заменён руководитель юридической экспертизы',data.name+'. Причина: '+data.reason,actor,now);
- }else if(kind==='decline'){
-  assert(head&&!item.vga.declined&&(!v||DRAFTS.includes(v.status)),finalStage?'Отклонить этап можно до направления решения на согласование.':'Отклонить этап можно до подписи юриста.');
-  assert(data.reason?.trim(),'Укажите причину отклонения.');
-  item.vga.declined={at:now,by:actor,reason:data.reason};
-  if(v)item.vga.archivedConclusions.push({label:'Проект до отклонения этапа',revisions:clone(item.vga.revisions)});
-  item.vga.revisions=[];event(item,'Юридическая экспертиза этапа отклонена',data.reason,actor,now);
  }else if(kind==='create'){
   expert(item,actor);assert(!v&&!item.vga.declined,isFinalDecision(item)?'Решение уже создано или этап отклонён.':'Заключение уже создано или этап отклонён.');
   const values=blankValues(item);
