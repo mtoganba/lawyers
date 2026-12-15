@@ -315,3 +315,65 @@
  .legal-vga .quality-violation-rows > li > .button { grid-column:2;justify-self:start; }
  .violation-view-title { flex-wrap:wrap; }
 }
+
+/* The register stays compact. Only the open item mounts its assessment controls. */
+#manual-task-form .field[hidden] { display:none }
+.review-register { display:grid; gap:14px; min-width:0; container-type:inline-size }
+.review-line,.review-filters { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+.review-line { justify-content:space-between }
+.review-register .review-filters { gap:0; border:1px solid #d3ddeb; border-radius:7px; overflow:hidden }
+.review-filter,.review-toggle {
+  background:#fff; color:#092d48; border:0; font:inherit; text-align:left; cursor:pointer
+}
+.review-filter { padding:9px 12px; font-size:13px; border-right:1px solid #d3ddeb }
+.review-filter:last-child { border:0 }
+.review-filter span { font-size:12px; background:#eaf0f6; padding:2px 6px; border-radius:12px }
+.review-filter:hover,.review-toggle:hover { background:#f4f8fc }
+.review-filter[aria-pressed=true] { background:#062b44; color:white; font-weight:600 }
+.review-filter[aria-pressed=true] span { background:#ffffff38 }
+.review-register :is(.review-toggle,.review-filter):focus-visible { outline:2px solid #2780b9; outline-offset:-3px }
+#review-search { width:clamp(220px,32%,360px); max-width:100%; min-height:36px; border:1px solid #cdd9eb; border-radius:7px; padding:7px 12px; font-size:13px }
+.review-count { color:#385775; font-size:14px }
+.review-list { border:1px solid #dfe7f0; border-radius:8px; overflow:hidden; min-width:0 }
+.review-list > p { margin:18px }
+.review-item { scroll-margin-top:100px }
+.review-item+.review-item { border-top:1px solid #dfe7f0 }
+.review-toggle {
+  display:grid; width:100%; align-items:center; padding:15px; gap:12px;
+  grid-template-columns:12px max-content minmax(0,1fr) minmax(0,auto) max-content;
+  font-size:14px; line-height:1.45
+}
+.review-toggle::before { content:''; width:7px; height:7px; border:solid #60758d; border-width:1.5px 1.5px 0 0; transform:rotate(45deg) }
+.review-toggle[aria-expanded=true] { background:#f0f6fc }
+.review-toggle[aria-expanded=true]::before { transform:rotate(135deg) }
+.review-number { font-weight:600; min-width:44px }
+.review-text { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.review-result { font-size:12px; font-weight:500; max-width:190px }
+.review-badge { font-size:12px; line-height:1.4; font-weight:500; border-radius:6px; padding:4px 9px; color:#53687a; background:#edf1f6 }
+.review-badge.partial { background:#fff2de; color:#905315 }
+.review-badge.done { background:#e7f5e9; color:#137038 }
+.review-details { padding:18px; border-top:1px solid #dfe7f0; overflow-wrap:anywhere }
+.review-details h4 { margin:20px 0 14px; font-size:15px }
+.review-details .action-row { margin-top:16px }
+.review-source { border:1px solid #e0e7ef; background:#f8fafc; border-radius:8px; padding:14px 16px; font-size:14px; line-height:1.55 }
+.review-source p { margin:6px 0; white-space:pre-wrap }
+.review-source dl { display:grid; grid-template-columns:minmax(120px,28%) 1fr; gap:8px 15px; padding-top:12px; border-top:1px solid #dfe7f0; margin:12px 0 0 }
+.review-source dt { color:#526984 }
+.review-source dd { margin:0 }
+.review-source dd .button { white-space:normal; overflow-wrap:anywhere; max-width:100%; height:auto }
+.legal-vga .review-details .legal-fields > .half { width:100%; align-self:end }
+.review-details .field-error { color:#aa2939; font-size:13px }
+.review-details .field-label { display:block }
+.review-details [aria-invalid=true] { border-color:#c54a56 }
+@container (max-width:900px) {
+  .legal-vga .review-details .legal-fields > .half { grid-column:1/-1 }
+}
+@container (max-width:720px) {
+  #review-search { width:100% }
+  .review-toggle { gap:6px 10px; grid-template-columns:10px auto 1fr max-content; padding:12px }
+  .review-text { grid-row:2; grid-column:2/-1 }
+  .review-details { padding:12px }
+  .review-source dl,.legal-vga .review-details .legal-fields { grid-template-columns:minmax(0,1fr) }
+  .review-details .action-row .button { height:auto; white-space:normal }
+  .review-filter { flex:auto; padding:8px; text-align:center }
+}

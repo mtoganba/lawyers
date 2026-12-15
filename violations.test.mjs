@@ -37,3 +37,69 @@ test('учебный пример показывается только по з�
  assert.deepEqual(printModel(item,M.latest(item),'ru'),printed);
  assert.ok(!JSON.stringify(printed).includes('Учебный пример'));
 });
+
+const lawyer=M.ACTORS.find(a=>a.role==='Юрист').name;
+const assignment={level:2,bin:'000000000123',event:'30101-26-00042-ТА',name:'Центр',purpose:'Проверка',nameKz:'Орталық',purposeKz:'Тексеру',violationCount:50};
+function newDraft(params={}){
+ const i=M.createPacket([],{...assignment,...params});
+ return M.action(M.action(i,'assign',M.HEAD,{name:lawyer}),'create',lawyer);
+}
+const answer={qualification:'correct',legislation:'correct',evidence:'complete',decision:'Без замечаний'};
+const printedRows=i=>printModel(i,M.latest(i)).blocks.find(b=>b.type==='table').tableRows.filter(r=>typeof r.cells[0]==='string');
+test('все 50 пунктов реестра создаются сразу, пропуск даже одного препятствует подписи',()=>{
+ let i=newDraft(),v=M.latest(i);
+ assert.equal(v.values.registryAssessments.length,50);
+ assert.equal(M.schemaFor(2,v).sections.some(s=>s.key==='violationsView'),false);
+ const values=structuredClone(v.values);
+ values.registryAssessments.forEach(r=>Object.assign(r,answer));
+ values.registryAssessments.splice(24,1);
+ values.registryAssessments.push({violationId:'extra',...answer});
+ values.registryAssessments.reverse();
+ i=M.action(i,'save',lawyer,{values});
+ const rows=M.latest(i).values.registryAssessments;
+ assert.deepEqual(rows.map(r=>r.violationId),i.violations.map(s=>s.id));
+ assert.ok(M.errorsFor(i).every(e=>e.path.startsWith('registryAssessments.24.')));
+ assert.throws(()=>M.action(i,'sign',lawyer),/Оценка №25/);
+ Object.assign(rows[24],answer);
+ assert.doesNotThrow(()=>M.action(i,'sign',lawyer));
+ assert.deepEqual(M.latest(M.migrateRecords([i])[0]).values.registryAssessments,rows);
+});
+for(const lang of ['ru','kz'])test('печать из исходного реестра в порядке пунктов, язык '+lang,()=>{
+ const fields=lang==='ru'?['descriptionRu','referenceRu']:['descriptionKz','referenceKz'];
+ const violations=[{id:'z',descriptionRu:'Первый',descriptionKz:'Бірінші',referenceRu:'Встречная проверка, п. 4',referenceKz:'Үстеме тексеру, 4-тармақ'},{id:'a',descriptionRu:'Второй',descriptionKz:'Екінші',paragraph:'8'}];
+ let i=newDraft({caseLanguage:lang,violations});
+ const v=M.latest(i),values=structuredClone(v.values);
+ values.registryAssessments[0][fields[0]]='Изменено';
+ Object.assign(values.registryAssessments[1],answer,{noteRu:'2',noteKz:'2'});
+ i=M.action(i,'save',lawyer,{values});
+ assert.equal(M.latest(i).values.registryAssessments[0][fields[0]],violations[0][fields[0]]);
+ M.latest(i).values.registryAssessments.reverse();
+ i.violations[0][fields[0]]='Обновлено';
+ const [a,b]=printedRows(i);
+ assert.equal(a.cells[0],'1. '+violations[0][fields[0]]+'\n'+violations[0][fields[1]]);
+ assert.ok(b.cells[0].startsWith('2. '+violations[1][fields[0]]));
+ assert.equal(b.cells[5],'2');
+ assert.ok(M.sourceChanged(i));
+ assert.throws(()=>M.action(i,'sign',lawyer),/Комплект изменился/);
+});
+test('в новой редакции повторно оцениваются изменённые пункты, остальные ответы привязаны по id',()=>{
+ const i=newDraft({violationCount:2}),v=M.latest(i);
+ v.values.registryAssessments.forEach(r=>Object.assign(r,answer,{noteRu:r.violationId}));
+ i.violations.reverse();
+ i.violations[1].descriptionRu='Новая редакция';
+ const updated=M.action(i,'revise',lawyer);
+ const [unchanged,changed]=M.latest(updated).values.registryAssessments;
+ assert.equal(unchanged.noteRu,'demo-2');
+ assert.equal(changed.descriptionRu,'Новая редакция');
+ assert.equal(changed.decision,undefined);
+ assert.equal(changed.noteRu,undefined);
+ assert.equal(M.sourceChanged(updated),false);
+ assert.deepEqual(updated.vga.revisions[0],v);
+});
+test('счётчик действует только на основном этапе и не подменяет входящий реестр',()=>{
+ for(const violationCount of [0,1.5,'abc',1001])assert.throws(()=>newDraft({violationCount}),/нарушений/);
+ assert.throws(()=>newDraft({violations:[{id:'x'},{id:'x'}]}),/идентификатор/);
+ const i=newDraft({level:3});
+ assert.deepEqual(i.violations,[]);
+ assert.equal(M.latest(i).registrySources,undefined);
+});

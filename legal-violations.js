@@ -20,3 +20,44 @@ export function violationAmounts(row){
  return {amount,remaining,resolved:amount==null||remaining==null?null:Math.round((amount-remaining)*100)/100};
 }
 export const remediationTone=status=>status==='Устранено'?'active':['Частично устранено','Подлежит устранению'].includes(status)?'pending':['Не устранено','Не подлежит устранению'].includes(status)?'rejected':'draft';
+
+// A demo assignment has its own register, unlike the optional read-only examples above.
+export function demoViolations(count,report,language){
+ const examples=[
+  ['Расходы по акту не подтверждены первичными документами.','Акт бойынша шығыстар бастапқы құжаттармен расталмаған.'],
+  ['В инвентаризационной описи отсутствуют сведения об объекте учёта.','Түгендеу тізімдемесінде есепке алу объектісі туралы мәліметтер жоқ.'],
+  ['Сумма в отчёте расходится с данными бухгалтерского учёта.','Есептегі сома бухгалтерлік есеп деректеріне сәйкес келмейді.'],
+  ['Нарушен срок представления отчётности.','Есептілікті ұсыну мерзімі бұзылған.']
+ ];
+ return Array.from({length:count},(_,index)=>{
+  const n=index+1,[ru,kz]=examples[index%examples.length];
+  return {id:'demo-'+n,paragraph:String(n),reportNumber:report.number,demo:true,
+   descriptionRu:ru+' Материал № '+n+'.',descriptionKz:kz+' № '+n+' материал.',
+   amount:index%2?0:125*n,npaRu:'Учебная норма, пункт '+n+' · демо',npaKz:'Оқу нормасы, '+n+'-тармақ · демо',
+   files:[{name:'№ '+n+' · '+(language==='kz'?'Растайтын құжат':'Подтверждающий документ')+'.txt',
+    data:'data:text/plain;charset=utf-8,'+encodeURIComponent('Демо · '+report.number+' · № '+n)}]};
+ });
+}
+
+export function reportReference(source,language){
+ const kz=language==='kz',reference=source[kz?'referenceKz':'referenceRu'];
+ if(reference)return reference;
+ const number=source.reportNumber,point=source.paragraph;
+ return [number?(kz?'№ '+number+' аудиторлық есеп':'Аудиторский отчёт № '+number):'',
+  point!=null&&point!==''?(kz?point+'-тармақ':(number?'п. ':'Пункт отчёта ')+point):''].filter(Boolean).join(', ');
+}
+
+// The version owns the register order and source text. Only the legal answers are editable.
+export function registryRows(sources,answers=[],previous=sources){
+ const old=new Map(previous.map(s=>[s.id,s]));
+ const byId=new Map(answers.map(row=>[row.violationId,row]));
+ const seen=new Set();
+ return sources.map(source=>{
+  const key=source.id;
+  if(key==null||key===''||seen.has(key))throw Error('В реестре отсутствует или повторяется идентификатор нарушения.');
+  seen.add(key);
+  const unchanged=previous===sources||JSON.stringify(old.get(key))===JSON.stringify(source);
+  const row=unchanged?byId.get(key):null;
+  return {...row,id:'assessment-'+key,violationId:key,descriptionRu:source.descriptionRu||'',descriptionKz:source.descriptionKz||''};
+ });
+}

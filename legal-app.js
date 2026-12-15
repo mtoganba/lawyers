@@ -1,7 +1,7 @@
-import * as M from './legal-model.js?v=assessment-decision-1';
-import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, REGISTRY_FIELDS, requiresKind } from './legal-schema.js?v=assessment-decision-1';
-import { violationSource, violationAmounts, remediationTone } from './legal-violations.js?v=source-violations-1';
-import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=assessment-decision-1';
+import * as M from './legal-model.js?v=registry-source-1';
+import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, REGISTRY_FIELDS, requiresKind } from './legal-schema.js?v=registry-source-1';
+import { registryRows, reportReference, violationSource, violationAmounts, remediationTone } from './legal-violations.js?v=registry-source-1';
+import { printModel, conclusionWord, conclusionFilename, conclusionPreviewHtml } from './legal-print.js?v=registry-source-1';
 import { conclusionPdf } from './legal-pdf.js?v=registry-form-1';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const h=(tag,attrs={},...body)=>'<'+tag+Object.entries(attrs).filter(([k,v])=>v!=null&&(v!==false||k.startsWith('aria-'))).map(([k,v])=>' '+k+(v===true&&!k.startsWith('aria-')?'':'="'+esc(v)+'"')).join('')+'>'+body.flat().join('')+'</'+tag+'>';
@@ -48,9 +48,9 @@ function viewVersion(i){return i?.vga.revisions.find(v=>v.number===state.version
 function currentView(i){return viewVersion(i)?.number===M.latest(i)?.number;}
 function canEdit(i){return M.editable(i,state.actor)&&currentView(i);}
 function notify(text){toastNode.textContent=text;toastNode.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastNode.classList.remove('show'),4500);}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));if(demoCleanupPending){localStorage.setItem(DEMO_CLEANUP,'done');demoCleanupPending=false;}}catch(e){notify('Не удалось сохранить в браузере. Скачайте резервную копию через главное меню.');}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));if(demoCleanupPending){localStorage.setItem(DEMO_CLEANUP,'done');demoCleanupPending=false;}return true;}catch(e){notify('Не удалось сохранить в браузере. Скачайте резервную копию через главное меню.');return false;}}
 function backup(){try{if(!localStorage.getItem(BACKUP)&&original)localStorage.setItem(BACKUP,JSON.stringify(original));}catch{}}
-function replace(next){records[records.findIndex(x=>x.id===next.id)]=next;persist();}
+function replace(next){records[records.findIndex(x=>x.id===next.id)]=next;return persist();}
 function approveRevision(scope,actor){
  const register=()=>{
   const saved=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -188,7 +188,7 @@ function collection(section,rows,editing){
  return rows.map((r,index)=>h('article',{class:'record-card',id:'record-'+section.key+'-'+index},h('div',{class:'record-top'},h('h4',{},String(index+1)+'. '+esc(r.question||r.document||section.title)),editing?h('div',{class:'action-row'},btn('edit-row','Изменить',{'data-section':section.key,'data-index':index}),btn('remove-row','Удалить',{'data-section':section.key,'data-index':index})):''),fields(section,r,section.key+'.'+index,false))).join('');
 }
 const sourceViolationKey=(i,v)=>i.id+'|'+v.number;
-const sourceViolationRows=(i,v)=>violationSource(i,{example:violationExamples.has(sourceViolationKey(i,v))});
+const sourceViolationRows=(i,v)=>v.registrySources?{rows:v.registrySources,demo:false}:violationSource(i,{example:violationExamples.has(sourceViolationKey(i,v))});
 const sourceMoney=value=>{
  if(value==null||String(value).trim()==='')return '—';
  const number=Number(String(value).replace(/\s/g,'').replace(',','.'));
@@ -242,6 +242,154 @@ function documentDecisionsPanel(i,v,values,editing){
   );
  }).join('');
 }
+const reviewFilters={all:'Все',empty:'Не заполнены',partial:'В работе',done:'Заполнены'};
+const reviewLabels={empty:'Не заполнена',partial:'В работе',done:'Заполнена'};
+const answerFields=REGISTRY_FIELDS.filter(f=>f.key!=='description');
+function registerView(i,v){
+ const key=sourceViolationKey(i,v)+'|'+state.actor;
+ if(state.register?.key!==key)state.register={key,filter:'all',query:'',open:-1};
+ return state.register;
+}
+function reviewStats(i,rows){
+ const language=M.caseLanguage(i),counts={all:rows.length,empty:0,partial:0,done:0};
+ const statuses=rows.map(row=>{
+  const status=!M.registryRowErrors(row,language).length?'done':
+   answerFields.some(f=>M.fieldComplete(f,row,language))?'partial':'empty';
+  counts[status]++;
+  return status;
+ });
+ return {counts,statuses};
+}
+function reviewBadge(status){
+ return h('span',{class:'review-badge '+status},reviewLabels[status]);
+}
+function registerDetails(i,source,row,index,editing){
+ const suffix=M.caseSuffix(i),language=M.caseLanguage(i),ref=reportReference(source,language);
+ const files=(source.files||[]).map((file,n)=>typeof file.data==='string'&&file.data.startsWith('data:')?
+  btn('violation-file',esc(file.name||'Скачать документ'),{'data-index':index,'data-file':n}):esc(file.name||'Файл не передан'));
+ const info=h('div',{class:'review-source'},
+  h('div',{class:'review-line'},h('strong',{},'Сведения из ВГА'+(source.demo?' · демо':'')),btn('violation','Подробнее',{'data-index':index})),
+  h('p',{lang:language==='kz'?'kk':'ru'},esc(source['description'+suffix]||'Описание на языке дела не передано')),
+  ref?h('p',{},esc(ref)):'',
+  h('dl',{},h('dt',{},'Сумма нарушения'),h('dd',{},sourceMoney(source.amount)),
+   h('dt',{},'Нарушенные нормы НПА'),h('dd',{},esc(source['npa'+suffix]||'Не переданы')),
+   h('dt',{},'Подтверждающие документы'),h('dd',{},files.length?files:'Не переданы')));
+ return h('div',{class:'review-details'},info,h('h4',{},'Правовая оценка юриста'),
+  fields({key:'registryAssessments',fields:answerFields},row,'registryAssessments.'+index,editing),
+  editing?h('div',{class:'action-row end'},btn('review-save','Сохранить'),btn('review-next','Сохранить и перейти к следующему',{},true)):'');
+}
+function registerList(i,v,rows,statuses,editing){
+ const view=registerView(i,v),query=view.query.trim().toLowerCase().replace(/^№\s*/,'');
+ const list=[];
+ rows.forEach((row,index)=>{
+  const source=v.registrySources[index],status=statuses[index],expanded=view.open===index;
+  const text=source['description'+M.caseSuffix(i)]||'Описание на языке дела не передано';
+  if(!expanded&&view.filter!=='all'&&view.filter!==status)return;
+  if(query&&(/^\d+$/.test(query)?String(index+1)!==query&&String(source.paragraph)!==query:!text.toLowerCase().includes(query)))return;
+  const summary=h('span',{class:'review-number'},'№ '+(index+1))+h('span',{class:'review-text'},esc(text))+
+   h('span',{class:'review-result'},esc(M.assessmentLabel(i,row)))+reviewBadge(status);
+  list.push(h('article',{class:'review-item',id:'review-item-'+index},
+   btn('review-open',summary,{class:'review-toggle','data-index':index,'aria-expanded':expanded}),
+   expanded?registerDetails(i,source,row,index,editing):''));
+ });
+ return list.length?list.join(''):h('p',{class:'muted'},'По заданным условиям пунктов нет.');
+}
+function registerPanel(i,v,rows,editing){
+ const view=registerView(i,v),{counts,statuses}=reviewStats(i,rows);
+ const filters=Object.entries(reviewFilters).map(([key,label])=>btn('review-filter',label+' '+h('span',{},counts[key]),
+  {class:'review-filter','data-filter':key,'aria-pressed':view.filter===key}));
+ return h('div',{class:'review-register'},
+  h('div',{class:'review-line'},h('div',{class:'review-filters'},filters),
+   '<input type="search" id="review-search" aria-label="Поиск по номеру или описанию нарушения" placeholder="Номер или текст нарушения" value="'+esc(view.query)+'">'),
+  h('div',{class:'review-line'},h('strong',{class:'review-count','aria-live':'polite'},'Проверено '+counts.done+' из '+counts.all),
+   editing||canEdit(i)?btn('review-continue','К первому незаполненному',{disabled:counts.done===counts.all}):''),
+  h('div',{class:'review-list'},registerList(i,v,rows,statuses,editing)));
+}
+function refreshRegister(i,index=-1){
+ const version=viewVersion(i),editing=state.editing&&canEdit(i),rows=(editing?state.draft:version.values).registryAssessments;
+ document.querySelector('.review-register').outerHTML=registerPanel(i,version,rows,editing);
+ const toggle=document.querySelector('#review-item-'+index+' .review-toggle');
+ if(toggle){
+  toggle.focus({preventScroll:true});
+  toggle.scrollIntoView({block:'start'});
+ }
+}
+function updateReviewInput(i,el){
+ const [,index,key]=el.dataset.field.split('.'),rows=state.draft.registryAssessments,row=rows[index];
+ const card=el.closest('.review-item');
+ if(key==='qualification'&&!requiresKind(row))delete row.kind;
+ if(state.errors.length){
+  const box=document.querySelector('.error-box');
+  if(box){
+   state.errors=M.errorsFor(i,state.draft);
+   box.outerHTML=errorSummary(viewVersion(i));
+  }else{
+   const prefix='registryAssessments.'+index+'.';
+   if(state.errors.some(e=>e.path.startsWith(prefix)))state.errors=M.errorsFor(i,state.draft).filter(e=>e.path.startsWith(prefix));
+  }
+ }
+ const {counts,statuses}=reviewStats(i,rows);
+ document.querySelectorAll('.review-filter').forEach(b=>b.querySelector('span').textContent=counts[b.dataset.filter]);
+ document.querySelector('.review-count').textContent='Проверено '+counts.done+' из '+counts.all;
+ document.querySelector('[data-action="review-continue"]').disabled=counts.done===counts.all;
+ card.querySelector('.review-badge').outerHTML=reviewBadge(statuses[index]);
+ card.querySelector('.review-result').textContent=M.assessmentLabel(i,row);
+ if(el.tagName==='SELECT'){
+  const base='registryAssessments.'+index;
+  for(const f of answerFields.filter(f=>f.type==='select')){
+   const input=card.querySelector('[data-field="'+base+'.'+f.key+'"]');
+   if((f.key==='kind'&&key==='qualification')||input.hasAttribute('aria-invalid')||state.errors.some(e=>e.path===base+'.'+f.key)){
+    input.closest('label').outerHTML=assessmentField(f,row,base,true);
+    if(input===el)card.querySelector('[data-field="'+base+'.'+key+'"]').focus({preventScroll:true});
+   }
+  }
+ }
+}
+function reviewAction(i,name,button){
+ const v=viewVersion(i),view=registerView(i,v);
+ if(name==='review-filter'){
+  view.filter=button.dataset.filter;view.open=-1;
+  refreshRegister(i);
+  document.querySelector('.review-filter[aria-pressed="true"]').focus({preventScroll:true});
+  return;
+ }
+ if(name==='review-save'||name==='review-next'){
+  if(!state.editing||!canEdit(i)||view.open<0||!saveDraft(true))return;
+  i=item();
+  const row=state.draft.registryAssessments[view.open];
+  if(M.registryRowErrors(row,M.caseLanguage(i)).length){
+   if(!document.querySelector('.error-box'))state.errors=M.errorsFor(i,state.draft).filter(e=>e.path.startsWith('registryAssessments.'+view.open+'.'));
+   refreshRegister(i,view.open);
+   document.querySelector('.review-item [aria-invalid="true"]')?.focus();
+   notify('Черновик сохранён. Заполните обязательные поля оценки.');
+   return;
+  }
+  if(name==='review-save'){
+   const index=view.open;
+   view.open=-1;refreshRegister(i,index);notify('Оценка сохранена');return;
+  }
+ }
+ const rows=(state.editing?state.draft:v.values).registryAssessments;
+ if(name==='review-open'){
+  const index=Number(button.dataset.index);
+  view.open=view.open===index?-1:index;
+ }else{
+  const {statuses}=reviewStats(i,rows);
+  const first=statuses.findIndex(s=>s!=='done');
+  const next=name==='review-next'?statuses.findIndex((s,n)=>n>view.open&&s!=='done'):-1;
+  Object.assign(view,{filter:'all',query:'',open:next<0?first:next});
+  if(view.open<0)notify('Все оценки заполнены');
+ }
+ if(view.open>=0&&!state.editing&&canEdit(i))beginEdit(i);
+ refreshRegister(i,view.open<0&&name==='review-open'?Number(button.dataset.index):view.open);
+ if(view.open<0&&name==='review-next')document.querySelector('.review-count').scrollIntoView({block:'center'});
+}
+function errorSummary(v){
+ if(!state.errors.length)return '';
+ const messages=state.errors.filter(e=>!v.registrySources||!e.path.startsWith('registryAssessments.')).map(e=>e.message);
+ if(messages.length!==state.errors.length)messages.push('Заполните обязательные поля всех оценок по реестру.');
+ return h('div',{class:'error-box',role:'alert',tabindex:-1},h('strong',{},'Проверьте заполнение'),h('ul',{},messages.map(message=>h('li',{},esc(message)))));
+}
 function formPanel(i,v){
  const values=state.editing?state.draft:v.values,schema=M.schemaFor(i.level,v),editing=state.editing&&canEdit(i),decision=M.isFinalDecision(i,v);
  const html=schema.sections.filter(s=>!s.embedded&&(s.view||s.fields.some(f=>!f.hidden))).map(s=>{
@@ -254,6 +402,10 @@ function formPanel(i,v){
   }
   else if(s.view==='qualityExpert')body=h('div',{class:'object-details section-view person-card'},h('strong',{},esc(v.owner||i.assigned)),h('span',{},'Юрист'),h('span',{},'Правовое подразделение · демонстрация'));
   else if(s.view==='violations')body=violationsPanel(i,v);
+  else if(s.key==='registryAssessments'&&v.registrySources){
+   body=registerPanel(i,v,values.registryAssessments,editing);
+   progress=null;
+  }
   else if(s.collection){body=collection(s,values[s.key]||[],editing);if(editing)actions=btn('add-row',iconPlus+esc(s.addLabel||'Добавить'),{'data-section':s.key});}
   else body=['quality','conclusion'].includes(s.key)?vgaFields(s,values[s.key]||{},s.key,editing):fields(s,values[s.key]||{},s.key,editing);
   if(s.key==='requirementRemarks'&&(values.requirementRemarks.present||values.remarks.length)){
@@ -369,7 +521,7 @@ function detail(i){
  const tabs=h('nav',{class:'tabs document-view-tabs','aria-label':M.isFinalDecision(i,v)?'Представление решения':'Представление заключения'},btn('view',M.isFinalDecision(i,v)?'Форма решения':'Форма заключения',{'data-view':'form',class:view==='form'?'active':'','aria-current':view==='form'?'page':null}),btn('view','Документы на контроле',{'data-view':'sources',class:view==='sources'?'active':'','aria-current':view==='sources'?'page':null}));
  const selector=h('select',{'aria-label':'Версия документа',id:'document-version',disabled:state.editing},i.vga.revisions.map(x=>h('option',{value:x.number,selected:v.number===x.number},'Версия №'+x.number+' · '+M.documentStatus(i,x))));
  const toolbar=h('div',{class:'page-toolbar evga-document-toolbar'},tabs,h('div',{class:'document-view-actions'},btn('view',view==='print'?'Электронная форма':'Печатная форма',{'data-view':view==='print'?'form':'print'}),btn('print','Печать'),badge(M.documentStatus(i,v),Boolean(v.headMark||i.level===2&&v.expertMark))),h('div',{class:'action-row'},workflowButtons(i,v)),h('div',{class:'document-version-actions'},selector));
- const error=state.errors.length?h('div',{class:'error-box',role:'alert',tabindex:-1},h('strong',{},'Проверьте заполнение'),h('ul',{},state.errors.map(e=>h('li',{},esc(e.message))))):'';
+ const error=errorSummary(v);
  const body=view==='print'?printView(i,v):view==='sources'?sourceTable(i,v):h('div',{class:'document-layout'},h('div',{class:'document-main'},error,M.sourceChanged(i)&&!M.hasRemarks(i)?h('p',{class:'workflow-note',role:'status'},i.level===3?'Комплект изменился. Для согласования нужна редакция решения с актуальными версиями документов.':'Комплект изменился: в заключении сохранены прежние версии. Для подписания нужна актуальная редакция.'):'',formPanel(i,v)),h('aside',{class:'document-sidebar','aria-label':'Сведения, навигация и участники документа',tabindex:0},summary(i,v)));
  main.innerHTML=h('div',{class:'legal-vga quality-document-workspace'},h('div',{class:'action-row quality-document-links'},btn('object','← К объекту юридической экспертизы'),btn('progress','Ход исполнения')),toolbar,h('div',{class:'document-title'},h('h2',{},M.isFinalDecision(i,v)?'Решение юридической экспертизы':'Юридическое заключение'),h('p',{},'Юридическая экспертиза '+i.level+' · '+(i.level===2?'Основной этап':'Заключительный этап')+' · '+esc(M.caseNumber(i.id))+' · '+M.caseLanguage(i).toUpperCase())),body);
 }
@@ -442,16 +594,23 @@ function saveDraft(quiet=false){
  clearTimeout(saveTimer);const i=allowed(state.editId||route().id);
  if(!i||!state.draft||!M.editable(i,state.actor))return;
  try{
-  const next=M.action(i,'save',state.actor,{values:state.draft});replace(next);
+  const next=M.action(i,'save',state.actor,{values:state.draft});
+  if(!replace(next)){
+   document.querySelectorAll('.autosave-state').forEach(n=>n.textContent='Не удалось сохранить черновик');
+   return false;
+  }
   state.draft=M.clone(M.latest(next).values);
   if(quiet){document.querySelectorAll('.autosave-state').forEach(el=>el.textContent='Сохранено автоматически · '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));}
   else {state.editing=false;state.editId=null;state.errors=[];render();notify('Изменения сохранены');}
+  return true;
  }catch(e){notify(e.message);}
 }
 function beginEdit(i){state.version=null;state.editing=true;state.editId=i.id;state.draft=M.clone(M.latest(i).values);state.errors=[];render();}
 function showErrors(i,errors){
  state.errors=errors;
  if(M.editable(i,state.actor)){state.editing=true;state.editId=i.id;state.draft=M.clone(M.latest(i).values);}
+ const first=errors.find(e=>e.path.startsWith('registryAssessments.'));
+ if(first&&M.latest(i).registrySources)Object.assign(registerView(i,M.latest(i)),{query:'',filter:'all',open:Number(first.path.split('.')[1])});
  const closed=collapsed.get(i.id+'|'+M.latest(i)?.number);
  for(const error of errors){
   const [key,index]=error.path.split('.');
@@ -462,7 +621,8 @@ function showErrors(i,errors){
   closed?.delete(key==='remarks'?'requirementRemarks':key==='documentRemarks'?'documentDecisions':key);
  }
  render();
- document.querySelector('.error-box')?.focus();
+ if(first===errors[0]&&M.latest(i).registrySources)document.querySelector('.review-item [aria-invalid="true"]')?.focus();
+ else document.querySelector('.error-box')?.focus();
 }
 function reasonDialog(kind,title,description,id){
  const scope=allowed(id),v=M.latest(scope),targetDocument=kind==='return'&&scope?.level===3;
@@ -508,10 +668,18 @@ function manualTaskDialog(values={}){
     label('Тип аудита',select('auditType',M.AUDIT_TYPES,audit?.auditType||M.AUDIT_TYPES[0])),
     label('Тип проверки',select('checkType',M.CHECK_TYPES,audit?.checkType||M.CHECK_TYPES[0])),
     label('Формат аудита',select('electronic',[[false,'Традиционный аудит'],[true,'Электронный аудит']],source?.electronic===true)),
+    label('Количество нарушений · демо',input('violationCount',3,{type:'number',required:'required',min:1,max:1000,step:1}),true),
     h('div',{class:'full manual-case-text',id:'manual-case-text'})),
    h('p',{class:'muted'},'Указанные сведения сохраняются в задании и подставляются в результат экспертизы. Документы этапа пока представлены демонстрационными фрагментами.'));
  open('Создать задание · демо',body,btn('close','Отмена')+h('button',{type:'submit',form:'manual-task-form',class:'button primary'},'Создать задание'));
  const form=modal.querySelector('#manual-task-form'),controls=form.elements;
+ function refreshCount(){
+  const hidden=controls.level.value!=='2';
+  controls.violationCount.disabled=hidden;
+  controls.violationCount.closest('label').hidden=hidden;
+ }
+ controls.level.addEventListener('change',refreshCount);
+ refreshCount();
  const textFields=form.querySelector('#manual-case-text');
  const drafts={};
  let previousKey;
@@ -580,6 +748,13 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('input',e=>{
  const el=e.target,assignment=el.closest('[data-assignment]');
  if(assignment){updateAssignment(assignment);return;}
+ if(el.id==='review-search'){
+  const i=item(),v=viewVersion(i),view=registerView(i,v),editing=state.editing&&canEdit(i);
+  view.query=el.value;view.open=-1;
+  const rows=(editing?state.draft:v.values).registryAssessments;
+  document.querySelector('.review-list').innerHTML=registerList(i,v,rows,reviewStats(i,rows).statuses,editing);
+  return;
+ }
  if(el.id==='registry-search'){
   const caret=el.selectionStart;state.search=el.value;registry();const input=document.querySelector('#registry-search');input.focus();input.setSelectionRange(caret,caret);return;
  }
@@ -595,6 +770,7 @@ document.addEventListener('input',e=>{
  }
  if(!state.editing||!state.draft||!canEdit(item()))return;
  setValue(state.draft,el.dataset.field,el.type==='checkbox'?el.checked:el.value);
+ if(el.closest('.review-item'))updateReviewInput(item(),el);
  document.querySelectorAll('.autosave-state').forEach(n=>n.textContent='Есть несохранённые правки…');
  clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveDraft(true),600);
 });
@@ -661,6 +837,7 @@ document.addEventListener('click',async e=>{
   if(name==='export'){exportRegistry();return;}
   if(name==='backup'){download('Юридическая-экспертиза-резервная-копия.json',JSON.stringify(M.visible(records,state.actor),null,2),'application/json');return;}
   if(!scope&& !['confirm-reason','confirm-head'].includes(name))return;
+  if(name.startsWith('review-')){reviewAction(scope,name,button);return;}
   if(name==='object'){const o=object(scope.id);if(o)go(objectUrl(o));return;}
   if(name==='progress'){const o=object(scope.id);if(o)go('#/progress/'+encodeURIComponent(o.id));return;}
   if(name==='create'){const next=M.action(scope,'create',state.actor);replace(next);go(reviewUrl(next));beginEdit(next);return;}
@@ -693,7 +870,7 @@ document.addEventListener('click',async e=>{
    }
    const schema=M.schemaFor(scope.level,version);
    for(const s of schema.sections)if(!s.view&&!s.collection)for(const f of s.fields)if(!f.hidden&&!f.readOnly){if(f.type==='bilingual'){state.draft[s.key][f.key+M.caseSuffix(scope)]='';}else state.draft[s.key][f.key]=f.type==='boolean'?false:'';}
-   state.draft.coverage=[];state.draft.registryAssessments=[];state.draft.remarks=[];close();render();return;
+   state.draft.coverage=[];state.draft.registryAssessments=version.registrySources?registryRows(version.registrySources):[];state.draft.remarks=[];state.errors=[];close();render();return;
   }
   if(name==='view'){
    flush();state.editing=false;state.draft=null;location.hash='#/review/'+encodeURIComponent(scope.id)+'/'+button.dataset.view;return;

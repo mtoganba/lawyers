@@ -71,7 +71,9 @@ export const QUALITY_FORMS = {
   {key:'documentDecisions',title:'Решения по документам',fields:[],view:'finalDocumentDecisions'}
  ]}
 };
+const linkedForm={...mainForm,sections:mainForm.sections.filter(s=>s.key!=='violationsView')};
 export function schemaFor(level,version){
+ if(level===2&&version?.registrySources)return linkedForm;
  if(version?.formVersion===1)return VGA_FORMS[level];
  if(version?.formVersion===2)return REGISTRY_FORMS[level];
  if(level===3&&version?.formVersion===3)return previousFinalForm;

@@ -1,5 +1,6 @@
-import { requiresKind, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasRegistryDecisions, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=assessment-decision-1';
-import { auditDetails, caseLanguage, caseNumber, documentRemark, documentTitle } from './legal-model.js?v=assessment-decision-1';
+import { registryRows, reportReference } from './legal-violations.js?v=registry-source-1';
+import { requiresKind, DOCUMENT_DECISION_VERSION, REGISTRY_FIELDS, choiceLabel, hasRegistryDecisions, hasDocumentDecisions, documentDecisionField } from './legal-schema.js?v=registry-source-1';
+import { auditDetails, caseLanguage, caseNumber, documentRemark, documentTitle } from './legal-model.js?v=registry-source-1';
 import { printModel as vgaPrintModel } from './legal-print-vga.js?v=registry-notes-1';
 import { conclusionPreviewHtml as previewHtml } from './print-forms.js?v=final-decision-1';
 export { conclusionWord, conclusionFilename } from './print-forms.js?v=final-decision-1';
@@ -89,11 +90,15 @@ function buildPrintModel(item,version,language){
   {header:true,cells:headers.slice(1,-1).map(label=>heading(label))}
  ];
  const lookup=(key,value,fallback=empty)=>choiceLabel(REGISTRY_FIELDS.find(f=>f.key===key),value,language)||fallback;
- for(const [index,row] of (v.registryAssessments||[]).entries()){
+ const assessments=version.registrySources?registryRows(version.registrySources,v.registryAssessments):v.registryAssessments||[];
+ for(const [index,row] of assessments.entries()){
+  const source=version.registrySources?.[index];
+  const reference=source?reportReference(source,language):'';
+  const description=String(index+1)+'. '+languageValue(row,'description')+(reference?'\n'+reference:'');
   const kind=requiresKind(row)?lookup('kind',row.kind,'').toLocaleLowerCase(kz?'kk':'ru'):'';
   const qualification=lookup('qualification',row.qualification)+(kind?'\n('+kind+')':'');
   const note=String(row[kz?'noteKz':'noteRu']||'').trim();
-  rows.push({cells:[String(index+1)+'. '+languageValue(row,'description'),qualification,lookup('legislation',row.legislation),lookup('evidence',row.evidence),row.administrative?lookup('administrative',row.administrative):'—',note]});
+  rows.push({cells:[description,qualification,lookup('legislation',row.legislation),lookup('evidence',row.evidence),row.administrative?lookup('administrative',row.administrative):'—',note]});
  }
  blocks.push({type:'table',widths:[3560,2270,2620,2040,1950,2130],tableRows:rows,fontSize:10,padding:3,borderColor:'000000'});
  for(const [index,row]of (v.remarks||[]).filter(r=>r[kz?'remarkKz':'remarkRu']||r[kz?'recommendationKz':'recommendationRu']).entries()){

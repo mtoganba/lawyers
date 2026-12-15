@@ -1,6 +1,7 @@
+import { demoViolations, registryRows } from './legal-violations.js?v=registry-source-1';
 import { STAFF, expertiseDocuments, caseNumber, nextCaseNumber } from './core.js?v=case-number-1';
 export { caseNumber };
-import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, REGISTRY_DECISION_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, languageSuffix, registryRowErrors, requiresKind, hasNegativeAssessment, hasRegistryDecisions, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=assessment-decision-1';
+import { DOCUMENT_DECISION_VERSION, DOCUMENT_REMARK_FIELD, REGISTRY_DECISION_FIELD, QUALITY_FORMS, schemaFor, fieldComplete, languageSuffix, registryRowErrors, requiresKind, hasNegativeAssessment, hasRegistryDecisions, hasDocumentDecisions, documentDecisionField, choiceLabel } from './legal-schema.js?v=registry-source-1';
 export { QUALITY_FORMS, schemaFor, fieldComplete, registryRowErrors, hasNegativeAssessment, hasRegistryDecisions, hasDocumentDecisions, documentDecisionField };
 export const HEAD = 'Ахметова Алия Маратовна';
 export const HEADS = [HEAD];
@@ -126,7 +127,11 @@ export function hasRemarks(item){
 export const editable = (item, actor) => Boolean(latest(item) && DRAFTS.includes(latest(item).status) && item.assigned === actor && latest(item).owner === actor && !item.vga.declined);
 export const outsideGroup = (item, actor) => ![item.auditor, ...(item.auditGroup || [])].some(person => (typeof person === 'string' ? person : person.name) === actor);
 const documentRevision = doc => [doc.id,doc.version,doc.content||''];
-export const sourceChanged = item => Boolean(latest(item) && JSON.stringify(latest(item).sources.map(documentRevision)) !== JSON.stringify(item.documents.map(documentRevision)));
+export function sourceChanged(item){
+ const v=latest(item);
+ return Boolean(v&&(JSON.stringify(v.sources.map(documentRevision))!==JSON.stringify(item.documents.map(documentRevision))||
+  v.registrySources&&JSON.stringify(v.registrySources)!==JSON.stringify(item.violations||[])));
+}
 const SOURCE_CORRECTION_EVENT='Получены исправления аудитора · демо';
 const DECISION_AGREED_EVENT='Решение согласовано · демо';
 export function receivedCorrections(item){
@@ -238,6 +243,11 @@ function upgradeForms(item){
    Object.assign(v.values,reviewValues(v,{}));
   }
  }
+ // Bind empty drafts only. Never overwrite previously entered manual assessments.
+ if(item.level===2&&current&&isUnsignedDraft(current)&&item.violations?.length&&!current.registrySources&&!current.values.registryAssessments.length){
+  current.registrySources=clone(item.violations);
+  current.values.registryAssessments=registryRows(current.registrySources);
+ }
  item.vga.schemaVersion=2;
  return item;
 }
@@ -257,10 +267,12 @@ function reviewForSources(previous,sources,values){
 function revision(item,values,actor,now,status='Открыто'){
  item.documents=expertiseDocuments(item);
  const previous=latest(item),sources=clone(item.documents),nextValues=registryValues(auditPurpose(item),values);
+ const registrySources=item.level===2&&(item.violations?.length||previous?.registrySources)?clone(item.violations||[]):null;
+ if(registrySources)nextValues.registryAssessments=registryRows(registrySources,nextValues.registryAssessments,previous?.registrySources||[]);
  if(item.level===3)Object.assign(nextValues,reviewForSources(previous,sources,values));
  return {
   number:(previous?.number||0)+1,status,formVersion:QUALITY_FORMS[item.level].version,
-  values:nextValues,owner:actor,head:headOf(item),createdAt:now,sources,
+  ...(registrySources?{registrySources}:{}),values:nextValues,owner:actor,head:headOf(item),createdAt:now,sources,
   attachments:[],history:[],expertMark:null,headMark:null,route:null
  };
 }
@@ -334,6 +346,11 @@ export function errorsFor(item,values=latest(item)?.values) {
  }
  if(isFinalDecision(item))return Object.hasOwn(DECISIONS,values.conclusion?.decision)?[]:[{path:'conclusion.decision',message:'Выберите решение по результатам экспертизы.'}];
  const errors=[];
+ if(version.registrySources){
+  const rows=values.registryAssessments||[];
+  if(rows.length!==version.registrySources.length||version.registrySources.some((s,i)=>s.id!==rows[i]?.violationId))
+   return [{path:'registryAssessments',message:'Проверьте все пункты реестра нарушений.'}];
+ }
  for(const section of schemaFor(item.level,latest(item)).sections){
   if(section.view || section.key==='corrections')continue;
   const rows=section.collection?(values[section.key]||[]):[values[section.key]||{}];
@@ -426,6 +443,7 @@ export function action(input,kind,actor,data={},now=new Date().toISOString()){
   }else{
    const values=alignValues(data.values,v);values.quality.level=String(item.level);
    if([2,3].includes(v.formVersion)||hasRegistryDecisions(v)){values.context=clone(v.values.context);values.registryAssessments ||= [];}
+   if(v.registrySources)values.registryAssessments=registryRows(v.registrySources,values.registryAssessments);
    v.values=values;
   }
   event(item,isFinalDecision(item)?'Сохранено решение юридической экспертизы':'Сохранены поля заключения','Версия №'+v.number,actor,now);
@@ -538,6 +556,14 @@ export function createPacket(records,values,now=new Date().toISOString(),actor=H
  item.registrationYear=registrationYear||linkedCase?.registrationYear||'';
  const specs=level===2?[['report','Аудиторский отчёт','АО','Основной документ'],['register','Реестр нарушений','РН','Приложение'],['proof','Аудиторские доказательства','АД','Подтверждающие материалы']]:[['conclusion','Аудиторское заключение','АЗ','Основной документ'],['instruction','Предписание на устранение нарушений','П','Итоговый документ']];
  item.documents=specs.map(spec=>demoDocument(item,...spec));
+ if(level===2&&Array.isArray(values.violations)&&values.violations.length){
+  item.violations=clone(values.violations);
+  registryRows(item.violations);
+ }else if(level===2&&values.violationCount!=null){
+  const count=Number(values.violationCount);
+  assert(Number.isInteger(count)&&count>=1&&count<=1000,'Укажите от 1 до 1000 нарушений для демонстрации.');
+  item.violations=demoViolations(count,item.documents[0],caseLanguage(item));
+ }
  auditPurpose(item);event(item,'Задание создано вручную · демо','Юридическая экспертиза '+level,actor,now);return item;
 }
 export function groupCases(records,actor){
